@@ -83,7 +83,6 @@ export const navigationLinks = [
   { href: "/articles", label: "Articles" },
   { href: "/projects", label: "Projects" },
   { href: "/about", label: "About" },
-  { href: "/cv", label: "CV" },
 ] as const;
 
 export const socialLinks = [

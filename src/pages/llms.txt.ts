@@ -73,7 +73,6 @@ ${projectLines.join("\n")}
 - [Articles](${url("/articles/")}): All reporting, in English and Turkish.
 - [Projects](${url("/projects/")}): Apps, tools, games, and films.
 - [About](${url("/about/")}): Background and contact.
-- [CV](${url("/cv/")}): Experience and education.
 - [RSS](${url("/rss.xml")}): Feed of articles.
 
 ## Contact

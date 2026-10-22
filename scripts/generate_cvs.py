@@ -9,7 +9,7 @@ Three versions (data, product, communications), each in English and Turkish.
 Built for applicant tracking systems: one column, no tables or images, standard
 section names, plain-text contact details and dates, real selectable text.
 Inter is bundled in scripts/fonts (SIL Open Font License).
-The file names are stable public URLs linked from /cv; do not rename them.
+The file names are stable public URLs; do not rename them.
 """
 
 from pathlib import Path
