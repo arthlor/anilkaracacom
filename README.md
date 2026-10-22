@@ -13,7 +13,8 @@ npm run dev
 Use `npm run build` as the main local quality gate. It runs Astro's type and
 content checks before producing the static site.
 
-The six CV PDFs in `public/cvs/` are generated, not edited by hand:
+The six CV PDFs in `cvs/` are kept in the repository and are not published to
+the website. They are generated, not edited by hand:
 
 ```bash
 .venv/bin/python scripts/generate_cvs.py
@@ -30,6 +31,7 @@ npm run audit:izmir-kat # requires network access to İzmir's live ArcGIS servic
 
 ```text
 data/sources/               Original research inputs kept out of the web bundle
+cvs/                        Generated CV PDFs kept out of the web bundle
 public/                     Files published unchanged at stable public URLs
 scripts/                    Data validation, audit, optimization, and CV tooling
 src/assets/                 Images processed by Astro

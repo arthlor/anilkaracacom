@@ -1,4 +1,4 @@
-"""Generate the six one-page CVs in public/cvs/.
+"""Generate the six one-page CVs in cvs/ (not published to the website).
 
 Run with the project virtualenv:
 
@@ -9,7 +9,7 @@ Three versions (data, product, communications), each in English and Turkish.
 Built for applicant tracking systems: one column, no tables or images, standard
 section names, plain-text contact details and dates, real selectable text.
 Inter is bundled in scripts/fonts (SIL Open Font License).
-The file names are stable public URLs; do not rename them.
+Keep the generated PDFs outside public/ so they remain repository-only files.
 """
 
 from pathlib import Path
@@ -30,7 +30,7 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 FONTS = ROOT / "scripts" / "fonts"
-OUT = ROOT / "public" / "cvs"
+OUT = ROOT / "cvs"
 
 pdfmetrics.registerFont(TTFont("Inter", FONTS / "Inter-Regular.ttf"))
 pdfmetrics.registerFont(TTFont("Inter-SemiBold", FONTS / "Inter-SemiBold.ttf"))
