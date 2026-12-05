@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+body { background: #0e1014; color: #ece9e2; font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; position: relative; }
+body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(900px 520px at 88% 8%, rgb(147 166 255 / 0.16), transparent 62%), radial-gradient(700px 420px at 0% 100%, rgb(232 182 90 / 0.10), transparent 60%); }
+.wrap { position: absolute; inset: 0; padding: 60px 72px 56px; display: grid; grid-template-columns: 1fr 330px; grid-template-rows: auto 1fr auto; column-gap: 56px; }
+.brand { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; font-size: 27px; font-weight: 700; letter-spacing: 0.005em; }
+.brand svg { width: 46px; height: 46px; }
+.main { align-self: center; }
+h1 { margin: 0; font-family: "Iowan Old Style", Charter, Georgia, serif; font-size: 88px; line-height: 1.0; font-weight: 700; letter-spacing: -0.015em; }
+h1 em { font-style: normal; color: #93a6ff; }
+.sub { margin: 26px 0 0; max-width: 640px; font-size: 29px; line-height: 1.38; color: #b4b8c0; }
+.panel { align-self: center; padding: 26px 30px 28px; border-radius: 22px; background: #171a21; border: 1px solid #2a2f3a; box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); rotate: 2deg; }
+.panel p { margin: 0 0 16px; font-size: 19px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ff7b74; }
+.panel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.panel li { font-family: "Iowan Old Style", Charter, Georgia, serif; font-style: italic; font-size: 33px; line-height: 1.12; color: #8b909a; text-decoration: line-through; text-decoration-color: #ff7b74; text-decoration-thickness: 3px; }
+.foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.chips { display: flex; gap: 10px; align-items: center; }
+.chips i { width: 24px; height: 24px; border-radius: 7px; display: block; }
+.chips span { margin-inline-start: 10px; font-size: 22px; color: #979ca6; font-weight: 600; }
+.url { white-space: nowrap; font-size: 26px; font-weight: 650; color: #ece9e2; }
+.url b { color: #93a6ff; font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 28 28" aria-hidden="true">
+      <rect x="3.2" y="7" width="11" height="15" rx="2.6" transform="rotate(-13 8.7 14.5)" fill="#e8b65a" stroke="#0e1014" stroke-width="1.6"/>
+      <rect x="8.6" y="5.2" width="11" height="15" rx="2.6" transform="rotate(-1 14.1 12.7)" fill="#bea0f2" stroke="#0e1014" stroke-width="1.6"/>
+      <rect x="13.8" y="6.4" width="11" height="15" rx="2.6" transform="rotate(12 19.3 13.9)" fill="#5ccbc6" stroke="#0e1014" stroke-width="1.6"/>
+    </svg>
+    Storytelling cheat sheet
+  </div>
+  <div class="main">
+    <h1>Unslop your quests, story <em>and lore.</em></h1>
+    <p class="sub">113 named techniques, each with a before and after example and one line to paste into your AI prompt.</p>
+  </div>
+  <div class="panel">
+    <p>Cut on sight</p>
+    <ul>
+      <li>a rich tapestry</li>
+      <li>whispers of old</li>
+      <li>embark on a journey</li>
+      <li>delve into the realm</li>
+      <li>echoes of the past</li>
+    </ul>
+  </div>
+  <div class="foot">
+    <div class="chips" aria-hidden="true">
+      <i style="background:#e8b65a"></i><i style="background:#5ccbc6"></i><i style="background:#95d27a"></i><i style="background:#bea0f2"></i><i style="background:#f39274"></i><i style="background:#92b6ff"></i><i style="background:#d6b78e"></i><i style="background:#f394bd"></i><i style="background:#ff7b74"></i>
+    </div>
+    <div class="url">anilkaraca.com/<b>storytelling-cheatsheet</b></div>
+  </div>
+</div>
+</body>
+</html>

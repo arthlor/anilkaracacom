@@ -9,6 +9,8 @@
     "validate:izmir-kat": "node scripts/validate-izmir-kat-data.mjs",
     "audit:izmir-kat": "node scripts/audit-izmir-kat-integrity.mjs",
     "build:izmir-transit-map": "node scripts/build-izmir-transit-map-data.mjs",
+    "build:storytelling-cheatsheet": "node scripts/storytelling-cheatsheet/build.mjs public/storytelling-cheatsheet.html --site https://anilkaraca.com/storytelling-cheatsheet --image https://anilkaraca.com/images/storytelling-cheatsheet/og.png",
+    "build:storytelling-cheatsheet-card": "node scripts/storytelling-cheatsheet/card.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

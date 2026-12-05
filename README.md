@@ -1,7 +1,7 @@
 # Anıl Karaca Portfolio
 
-Astro portfolio and data-journalism site. Static pages and MDX content are
-enhanced with React islands for interactive visualizations.
+Astro portfolio and data-journalism site. Static pages and MDX content use
+React islands for interactive visualizations.
 
 ## Development
 
@@ -51,8 +51,31 @@ src/styles/                 Global design system and responsive styles
 - Put data imported by TypeScript or React in `src/data/<story>/`.
 - Put files fetched by a browser at runtime in `public/data/<story>/`.
 - Keep a story's interactive components in
-  `src/components/mdx/charts/<story>/`; reserve `shared/` for components used
-  by more than one story.
+  `src/components/mdx/charts/<story>/`. If more than one story uses a
+  component, put it in `shared/`.
 
 This separation prevents source files from being published accidentally while
 keeping public URLs and bundled imports explicit.
+
+## Storytelling cheat sheet
+
+`public/storytelling-cheatsheet.html` is generated, not edited by hand. The site
+serves it at `/storytelling-cheatsheet`. Its sources are in
+`scripts/storytelling-cheatsheet/`:
+
+- `20-chapters.js` to `50-demos.js` hold the chapters, cards, prompts and
+  diagrams.
+- `page.html` is the page template.
+- `60-app.js` is the script that runs in the browser.
+- `card.html` is the social card.
+
+After a change, rebuild the page. If you changed `card.html`, rebuild the card
+too:
+
+```bash
+npm run build:storytelling-cheatsheet
+npm run build:storytelling-cheatsheet-card # needs Google Chrome
+```
+
+The page build checks every card first. If a check fails, it lists the errors
+and writes nothing.
