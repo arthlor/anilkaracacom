@@ -1,6 +1,6 @@
 ---
 title: "Turkey’s birth rate fell for two decades"
-description: "Three linked indicators show falling birth rates and fertility alongside a steady rise in maternal age from 2001 to 2020."
+description: "Between 2001 and 2020, Turkey’s birth rate fell from 20.3 to 13.3 per 1,000 people and fertility dropped to 1.76 children per woman, below replacement level."
 pubDate: 2024-05-15
 heroImage: "../../assets/images/articles/turkiye-dogum-istatistikleri-2025.webp"
 tags: ["turkey", "demographics", "data-analysis", "tuik"]
@@ -25,7 +25,7 @@ metrics:
   - label: "Core indicators"
     value: "3 series"
     detail: "Crude birth rate, total fertility, and maternal age on one timeline."
-executiveSummary: "From 2001 to 2020, Turkey’s crude birth rate and total fertility declined while average maternal age rose."
+executiveSummary: "From 2001 to 2020, Turkey’s crude birth rate fell from 20.3 to 13.3 births per 1,000 people. The total fertility rate fell from 2.38 to 1.76 children per woman, below the replacement level of about 2.1. The average age of mothers at birth rose from 26.7 to 29.0."
 context: "Birth figures are often reduced to one headline number. Reading three indicators together shows both how many births occur and how the timing and expected family size changed."
 methodology:
   - "Converted TÜİK’s annual indicators into one time series."
@@ -34,7 +34,7 @@ methodology:
 challenge: "Birth counts alone miss the change. The chart had to keep birth intensity, fertility, and maternal age together without becoming a dashboard."
 codeProof: "Three React time series share one local dataset and one selected year."
 conclusion: "The long trend is consistent: birth intensity and fertility fall while the average age of mothers rises."
-summaryEn: "Three linked indicators track Turkey’s birth rate, fertility, and maternal age from 2001 to 2020."
+summaryEn: "From 2001 to 2020, Turkey’s birth rate fell from 20.3 to 13.3 per 1,000 people, fertility fell from 2.38 to 1.76 children per woman, and mothers’ average age at birth rose from 26.7 to 29.0."
 role: "Data validation, demographic interpretation, interaction design"
 impact: "Moves demographic data beyond political debate by making the long-term trend visible."
 relatedContent:
@@ -46,7 +46,9 @@ relatedContent:
 
 import BirthMetricsTimeline from "@/components/mdx/charts/births/BirthMetricsTimeline";
 
-Turkey’s birth data is easier to read when birth intensity, fertility, and maternal age share one timeline. Select a year to compare all three at once.
+Turkey’s crude birth rate fell from 20.3 births per 1,000 people in 2001 to 13.3 in 2020. Over the same years, the total fertility rate dropped from 2.38 to 1.76 children per woman, below the replacement level of about 2.1. The average age of mothers at birth rose from 26.7 to 29.0.
+
+The three indicators share one timeline. Select a year to compare all three at once.
 
 <BirthMetricsTimeline client:visible={{ rootMargin: "400px" }} />
 

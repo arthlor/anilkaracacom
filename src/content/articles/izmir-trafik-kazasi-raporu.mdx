@@ -1,6 +1,6 @@
 ---
 title: "Where İzmir’s Traffic Risk Builds: 17,000 Incident Records"
-description: "More than 17,000 municipal records show which streets, incident types, and hours carry the most traffic pressure in İzmir."
+description: "Across 17,233 İzmir traffic records, Yeşildere Caddesi had the most incidents from 2022 to 2024, and reports peaked on Fridays between 17:00 and 19:00."
 pubDate: 2024-12-15
 heroImage: "../../assets/images/articles/izmir-trafik-kazasi-2025.webp"
 tags: ["izmir", "traffic", "data-analysis", "python", "plotly"]
@@ -28,10 +28,10 @@ metrics:
   - label: "Interactive views"
     value: "3"
     detail: "Street rankings, incident types, and a day-hour heatmap."
-summaryEn: "An analysis of 17,000+ İzmir traffic records by street, incident type, day, and hour."
+summaryEn: "Yeşildere Caddesi had the most incidents in İzmir from 2022 to 2024. About four in five of the 17,233 records are breakdowns or property-damage collisions, and reports peak on Fridays between 17:00 and 19:00."
 role: "Data cleaning, urban risk analysis, interactive story design"
 impact: "Shows where and when reported traffic pressure is highest across İzmir."
-executiveSummary: "More than 17,000 records show recurring pressure on a small group of corridors and clear peaks during weekday travel hours."
+executiveSummary: "Yeşildere Caddesi logged the most incidents in İzmir in each year from 2022 to 2024. Anadolu Caddesi, Mürselpaşa Bulvarı and Akçay Caddesi came next across the three years. About four in five of the 17,233 records are breakdowns or property-damage collisions, and reports peak on Fridays between 17:00 and 19:00."
 context: "Road-safety debates often rely on anecdotes. These municipal records offer a clearer view of where incidents cluster and when they rise."
 methodology:
   - "Cleaned and classified over 17,000 incident logs from the Izmir Traffic Center by street, time, and category."
@@ -64,7 +64,9 @@ import StickyScrollytelling from "@/components/case-study/StickyScrollytelling.a
 import StickyStep from "@/components/case-study/StickyStep.astro";
 import IzmirTrafficStoryVisual from "@/components/mdx/charts/traffic/IzmirTrafficStoryVisual.tsx";
 
-More than 17,000 records from the İzmir Traffic Center show a clear pattern: reports repeatedly concentrate on the same major streets and around weekday travel hours. The data cannot explain every cause, but it can show where pressure persists and when it peaks.
+Yeşildere Caddesi logged more incidents than any other street in İzmir in 2022, 2023 and 2024: 956, 936 and 611. Anadolu Caddesi, Mürselpaşa Bulvarı and Akçay Caddesi follow close behind. About four in five of the 17,233 records from the İzmir Traffic Center are breakdowns or property-damage collisions, and reports peak on Fridays between 17:00 and 19:00.
+
+The data cannot explain every cause, but it can show where pressure persists and when it peaks.
 
 <StickyScrollytelling mode="immersive">
   <Fragment slot="visual">
