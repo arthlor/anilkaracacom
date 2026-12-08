@@ -1,20 +1,55 @@
-# Search engines and AI assistants are welcome to read, index, and cite this site.
+# Search engines and AI assistants are welcome to read, index, cite and learn
+# from this site.
+#
+# Cloudflare can put its own rules above this file and block crawlers before
+# they read it (Security > Settings > Bot traffic: "AI Crawler and Agent access
+# policies" and "Bot Preference Sync"). Keep every policy on Allow and the sync
+# off, or crawlers get different rules from the ones below.
+# See docs/search-visibility.md.
+
+# Content-Signal: search = search results; ai-input = AI answers that quote
+# or summarize the page; ai-train = training AI models.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 
 # Named explicitly so the intent is unambiguous.
-User-agent: GPTBot
+# Search engines and the indexes behind AI answers
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: DuckDuckBot
+User-agent: YandexBot
 User-agent: OAI-SearchBot
-User-agent: ChatGPT-User
-User-agent: ClaudeBot
 User-agent: Claude-SearchBot
-User-agent: Claude-User
 User-agent: PerplexityBot
+User-agent: DuckAssistBot
+User-agent: meta-webindexer
+User-agent: Amzn-SearchBot
+User-agent: MistralAI-Index
+# Fetches that happen when a person asks an assistant about a page
+User-agent: ChatGPT-User
+User-agent: Claude-User
 User-agent: Perplexity-User
+User-agent: MistralAI-User
+User-agent: meta-externalfetcher
+User-agent: Amzn-User
+# Training and grounding of AI models. Google-Extended also controls whether
+# the Gemini app can ground its answers in this site. YandexAdditional controls
+# Yandex's AI answers (Alice AI).
+User-agent: GPTBot
+User-agent: ClaudeBot
 User-agent: Google-Extended
 User-agent: Applebot-Extended
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: MistralAI-Training
+User-agent: YandexAdditional
+User-agent: CCBot
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 
 Sitemap: https://anilkaraca.com/sitemap-index.xml
 
-# A plain-text summary for language models: https://anilkaraca.com/llms.txt
+# A plain-text map of the site for language models: https://anilkaraca.com/llms.txt
+# Every article in full, as Markdown: https://anilkaraca.com/llms-full.txt

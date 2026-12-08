@@ -2,11 +2,25 @@ import { getImage } from "astro:assets";
 import type { CollectionEntry } from "astro:content";
 
 import { educationEntries } from "../data/portfolio";
-import { pillarConfig, siteConfig, socialLinks } from "./site";
+import { path, t } from "../i18n/ui";
+import { pillarConfig, profileLinks, siteConfig, socialLinks } from "./site";
 
 /* Stable ids let every page's JSON-LD point at the same person and site. */
 const PERSON_ID = `${siteConfig.url}/#person`;
 const WEBSITE_ID = `${siteConfig.url}/#website`;
+
+/** Every public profile of this person. */
+const sameAs = [...socialLinks.map((link) => link.href), ...profileLinks];
+
+/* Other people share this name, so state plainly which one the site is about. */
+const DISAMBIGUATION =
+  "Turkish data journalist and independent app and game developer, based in İzmir.";
+
+/* Wikidata items name the universities without doubt. */
+const institutionIds: Record<string, string> = {
+  "Kadir Has University": "https://www.wikidata.org/wiki/Q3242620",
+  "Ege University": "https://www.wikidata.org/wiki/Q1297001",
+};
 
 /** Shown when a page has no image of its own (1200×630, see scripts/generate-brand-images.py). */
 export const DEFAULT_OG_IMAGE = "/og-default.png";
@@ -41,11 +55,42 @@ export async function getArticleOgImage(entry: CollectionEntry<"articles">) {
   return image.src;
 }
 
+/**
+ * The hero in the three shapes Google asks for in article markup (16:9, 4:3
+ * and 1:1), so each surface can pick the crop that fits it.
+ */
+export async function getArticleSchemaImages(
+  entry: CollectionEntry<"articles">,
+) {
+  const hero = entry.data.heroImage;
+  if (!hero) return [DEFAULT_OG_IMAGE];
+  const width = Math.min(1200, hero.width);
+  return Promise.all(
+    [16 / 9, 4 / 3, 1].map(
+      async (ratio) =>
+        (
+          await getImage({
+            src: hero,
+            width,
+            height: Math.round(width / ratio),
+            fit: "cover",
+            format: "jpg",
+            quality: 82,
+          })
+        ).src,
+    ),
+  );
+}
+
+/** The person as an author: enough to identify him on any page. */
 const personRef = {
   "@type": "Person",
   "@id": PERSON_ID,
   name: siteConfig.displayName,
+  alternateName: siteConfig.personName,
   url: siteConfig.url,
+  jobTitle: siteConfig.role,
+  sameAs,
 };
 
 export function buildPersonSchema(image?: string) {
@@ -59,6 +104,7 @@ export function buildPersonSchema(image?: string) {
     jobTitle: siteConfig.role,
     description:
       "Data journalist and developer based in İzmir, Türkiye. Reports with data in English and Turkish, and builds iOS apps, a Chrome extension, and a game.",
+    disambiguatingDescription: DISAMBIGUATION,
     email: `mailto:${siteConfig.contactEmail}`,
     address: {
       "@type": "PostalAddress",
@@ -69,15 +115,24 @@ export function buildPersonSchema(image?: string) {
       "Data journalism",
       "Data visualization",
       "Data analysis",
+      "Open data",
+      "Interactive maps",
+      "Elections in Türkiye",
+      "Public transport in İzmir",
+      "Public communication",
       "iOS app development",
       "Game development",
+      "Narrative design",
     ],
     knowsLanguage: ["tr", "en"],
     alumniOf: educationEntries.map((entry) => ({
       "@type": "CollegeOrUniversity",
       name: entry.institution,
+      ...(institutionIds[entry.institution] && {
+        sameAs: institutionIds[entry.institution],
+      }),
     })),
-    sameAs: socialLinks.map((link) => link.href),
+    sameAs,
   };
 }
 
@@ -87,7 +142,9 @@ export function buildWebsiteSchema() {
     "@id": WEBSITE_ID,
     url: siteConfig.url,
     name: siteConfig.displayName,
-    alternateName: siteConfig.personName,
+    // Google tries these in order when it cannot use the name. The domain
+    // comes last as the fallback that its site-name guide recommends.
+    alternateName: [siteConfig.personName, new URL(siteConfig.url).hostname],
     description: siteConfig.description,
     inLanguage: ["en", "tr"],
     author: { "@id": PERSON_ID },
@@ -144,10 +201,11 @@ export function buildArticleListSchema(
 
 export function buildArticleSchema(
   entry: CollectionEntry<"articles">,
-  image: string,
+  images: string[],
 ) {
   const url = getCanonicalUrl(`/articles/${entry.id}/`);
   const { data } = entry;
+  const nav = t(data.language).nav;
   return [
     {
       "@type": "Article",
@@ -160,7 +218,7 @@ export function buildArticleSchema(
       dateModified: (data.updatedDate || data.pubDate).toISOString(),
       author: personRef,
       publisher: personRef,
-      image: getCanonicalUrl(image),
+      image: images.map((image) => getCanonicalUrl(image)),
       url,
       mainEntityOfPage: url,
       isPartOf: { "@id": WEBSITE_ID },
@@ -171,9 +229,13 @@ export function buildArticleSchema(
     },
     {
       "@type": "BreadcrumbList",
+      // In the article's own language, like the page's navigation.
       itemListElement: [
-        { name: "Home", url: siteConfig.url },
-        { name: "Articles", url: getCanonicalUrl("/articles/") },
+        { name: nav.home, url: getCanonicalUrl(path("home", data.language)) },
+        {
+          name: nav.articles,
+          url: getCanonicalUrl(path("articles", data.language)),
+        },
         { name: data.title, url },
       ].map((crumb, index) => ({
         "@type": "ListItem",

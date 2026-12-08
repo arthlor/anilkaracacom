@@ -89,3 +89,12 @@ export const socialLinks = [
   },
   { href: PUBLIC_YOUTUBE_URL, label: "YouTube", handle: "@anil.karaca" },
 ] as const;
+
+/**
+ * Other public profiles of the same person. Structured data lists them next
+ * to the social links, so search engines and AI assistants can tell this
+ * Anıl Karaca from people with the same name.
+ */
+export const profileLinks = [
+  "https://apps.apple.com/us/developer/anil-karaca/id1820403746",
+] as const;

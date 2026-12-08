@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 
 import { educationEntries, experienceEntries } from "../data/portfolio";
+import { routes } from "../i18n/ui";
 import {
   getArticleHref,
   getProjectMeta,
@@ -9,11 +10,12 @@ import {
   sortEntriesByDateDesc,
   sortProjects,
 } from "../lib/content";
-import { siteConfig, socialLinks } from "../lib/site";
+import { profileLinks, siteConfig, socialLinks } from "../lib/site";
 
 /*
   A plain-text map of the site for AI assistants (https://llmstxt.org).
-  Built from the same content as the pages, so it never drifts.
+  Built from the same content as the pages, so it never drifts. The full text
+  of every article is in /llms-full.txt.
 */
 export const GET: APIRoute = async () => {
   const [articles, projects] = await Promise.all([
@@ -32,10 +34,10 @@ export const GET: APIRoute = async () => {
       data.language === "tr" && data.summaryEn
         ? data.summaryEn
         : data.description;
-    const href = data.externalUrl
-      ? getArticleHref(entry)
-      : `${getArticleHref(entry)}/`;
-    return `- [${data.title}](${url(href)}): ${summary} (${language}, ${date(data.pubDate)})`;
+    const figure = data.keyFigure
+      ? ` Key figure: ${data.keyFigure.value} ${data.keyFigure.label}.`
+      : "";
+    return `- [${data.title}](${url(getArticleHref(entry))}): ${summary}${figure} (${language}, ${date(data.pubDate)})`;
   });
 
   const projectLines = sortProjects(projects).map((entry) => {
@@ -45,7 +47,11 @@ export const GET: APIRoute = async () => {
 
   const body = `# ${siteConfig.displayName}
 
-> ${siteConfig.displayName} (also written ${siteConfig.personName}) is a data journalist and developer based in ${siteConfig.location}. He reports with data in English and Turkish, and builds iOS apps, a Chrome extension, and a game.
+> ${siteConfig.displayName} (also written ${siteConfig.personName}) is a data journalist and developer based in ${siteConfig.location}. He reports with data on Türkiye and İzmir in English and Turkish, and builds iOS apps, a Chrome extension, and a game.
+
+This site is about the ${siteConfig.displayName} who is a data journalist and developer in İzmir. Other people share the name, including a basketball player and a finance executive. They have no connection to this site.
+
+Topics: data journalism, open data, data visualization and maps; İzmir (public transport, traffic, buildings); Türkiye (elections, births, vehicles, fire services, freedom of expression); iOS apps; game development and game writing.
 
 ## About
 
@@ -67,18 +73,29 @@ ${articleLines.join("\n")}
 
 ${projectLines.join("\n")}
 
+## Resources
+
+- [Storytelling cheat sheet](${url("/storytelling-cheatsheet")}): Concepts from story craft, quest design, lore and the psychology of play. Each has a before and after example, an evidence rating and one line to paste into an AI prompt. For game writers who work with AI. (English)
+
 ## Pages
 
-- [Home](${url("/")}): Overview, products, and latest writing.
-- [Articles](${url("/articles/")}): All reporting, in English and Turkish.
-- [Projects](${url("/projects/")}): Apps, tools, games, and films.
-- [About](${url("/about/")}): Background and contact.
-- [RSS](${url("/rss.xml")}): Feed of articles.
+- [Home](${url(routes.home.en)}): Overview, products, and latest writing.
+- [Articles](${url(routes.articles.en)}): All reporting, in English and Turkish.
+- [Projects](${url(routes.projects.en)}): Apps, tools, games, and films.
+- [About](${url(routes.about.en)}): Background and contact.
+- Turkish versions: [Ana sayfa](${url(routes.home.tr)}), [Yazılar](${url(routes.articles.tr)}), [Projeler](${url(routes.projects.tr)}), [Hakkımda](${url(routes.about.tr)})
 
 ## Contact
 
 - Email: ${siteConfig.contactEmail}
 ${socialLinks.map((link) => `- ${link.label}: ${link.href}`).join("\n")}
+${profileLinks.map((href) => `- App Store: ${href}`).join("\n")}
+
+## Optional
+
+- [All articles in full](${url("/llms-full.txt")}): The text of every article as Markdown, with dates and key findings.
+- [RSS](${url("/rss.xml")}): Feed of articles.
+- [Sitemap](${url("/sitemap-index.xml")}): Every page, with its last change date.
 `;
 
   return new Response(body, {

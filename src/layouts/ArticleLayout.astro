@@ -12,6 +12,7 @@ import { formatEntryDate, getLanguageLabel } from "../lib/content";
 import {
   buildArticleSchema,
   getArticleOgImage,
+  getArticleSchemaImages,
   getArticleSeo,
 } from "../lib/seo";
 import { pillarConfig, siteConfig } from "../lib/site";
@@ -27,10 +28,18 @@ const { entry, related } = Astro.props;
 // Rendering here (not in the page) lets Astro collect the styles of
 // components used inside the MDX body.
 const { Content } = await render(entry);
-const { title, description, heroImage, language, pubDate, methodology } =
-  entry.data;
+const {
+  title,
+  description,
+  heroImage,
+  language,
+  pubDate,
+  updatedDate,
+  methodology,
+} = entry.data;
 const seo = getArticleSeo(entry);
 const ogImage = await getArticleOgImage(entry);
+const schemaImages = await getArticleSchemaImages(entry);
 
 const copy = t(language).article;
 const methodLabel = copy.method;
@@ -46,20 +55,38 @@ setStorySteps(entry.data.storySteps ?? []);
   article
   lang={language}
   articlePublishedTime={pubDate.toISOString()}
-  articleModifiedTime={(entry.data.updatedDate ?? pubDate).toISOString()}
+  articleModifiedTime={(updatedDate ?? pubDate).toISOString()}
   articleAuthor={siteConfig.personName}
   articleSection={pillarConfig[entry.data.pillar].title}
 >
-  <JsonLd schema={{ "@graph": buildArticleSchema(entry, ogImage) }} />
+  <JsonLd schema={{ "@graph": buildArticleSchema(entry, schemaImages) }} />
 
   <article class="article">
     <header class="article__head container-text space-hero space-hero--tight theme-dark">
       <h1 class="article__title">{title}</h1>
       <p class="article__dek">{description}</p>
+      {/* A visible byline tells readers, search engines and AI assistants who reported the story. */}
       <p class="t-meta article__meta">
+        <a class="article__byline" href={path("about", language)} rel="author">
+          {siteConfig.displayName}
+        </a>
+        <span aria-hidden="true">·</span>
         <time datetime={pubDate.toISOString()}>
           {formatEntryDate(pubDate, language, "long")}
         </time>
+        {
+          updatedDate && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                {copy.updated}{" "}
+                <time datetime={updatedDate.toISOString()}>
+                  {formatEntryDate(updatedDate, language, "long")}
+                </time>
+              </span>
+            </>
+          )
+        }
         <span aria-hidden="true">·</span>
         <span>{getLanguageLabel(language, language)}</span>
       </p>
@@ -144,6 +171,15 @@ setStorySteps(entry.data.storySteps ?? []);
     letter-spacing: -0.012em;
     color: hsl(var(--muted-foreground));
     text-wrap: pretty;
+  }
+
+  .article__byline {
+    color: hsl(var(--foreground));
+  }
+
+  .article__byline:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .article__meta {

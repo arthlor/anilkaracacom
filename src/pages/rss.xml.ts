@@ -20,14 +20,17 @@ export const GET: APIRoute = async (context) => {
     site: context.site?.toString() ?? siteConfig.url,
     xmlns: {
       atom: "http://www.w3.org/2005/Atom",
+      dc: "http://purl.org/dc/elements/1.1/",
     },
     customData: `<atom:link href="${siteConfig.url}/rss.xml" rel="self" type="application/rss+xml" />`,
     items: articles.map((article) => ({
       title: article.data.title,
       pubDate: article.data.pubDate,
       description: article.data.description,
-      link: article.data.externalUrl ?? `${getArticleHref(article)}/`,
+      link: getArticleHref(article),
       categories: article.data.tags,
+      // Feed readers and aggregators show the writer's name from dc:creator.
+      customData: `<dc:creator>${siteConfig.displayName}</dc:creator>`,
     })),
   });
 };

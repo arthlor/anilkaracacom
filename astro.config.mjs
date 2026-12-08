@@ -1,9 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { defineConfig, envField } from "astro/config";
 import tailwind from "@astrojs/tailwind";
 import react from "@astrojs/react";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
+import { routes } from "./src/i18n/ui.ts";
+
+const SITE = process.env.PUBLIC_SITE_URL ?? "https://anilkaraca.com";
 
 const appStore = {
   bohca:
@@ -68,9 +72,62 @@ const cloudflareRedirects = () => ({
   },
 });
 
+/*
+  Sitemap metadata. Search engines (Bing most of all) use <lastmod> to decide
+  what to crawl again. It comes from the dates in each article's and project's
+  frontmatter, and a list page changes when its newest entry does. Pages that
+  exist in both languages name each other as alternates (hreflang).
+*/
+const readEntries = (folder) => {
+  const dir = new URL(folder, import.meta.url);
+  return readdirSync(dir)
+    .filter((file) => /\.mdx?$/.test(file))
+    .map((file) => {
+      const frontmatter = readFileSync(new URL(file, dir), "utf8").split(/^---\s*$/m)[1] ?? "";
+      const field = (name) =>
+        frontmatter.match(new RegExp(`^${name}:\\s*["']?([^"'\\n]*)`, "m"))?.[1]?.trim();
+      return {
+        slug: file.replace(/\.mdx?$/, ""),
+        externalUrl: field("externalUrl"),
+        live: field("published") === "true" && field("draft") !== "true",
+        date: new Date(field("updatedDate") || field("pubDate")),
+      };
+    })
+    .filter((entry) => entry.live && !Number.isNaN(entry.date.valueOf()));
+};
+const articleEntries = readEntries("./src/content/articles/");
+const projectEntries = readEntries("./src/content/projects/");
+const newest = (entries) =>
+  new Date(Math.max(...entries.map((entry) => entry.date.valueOf())));
+
+const lastmodByPath = new Map(
+  articleEntries.map((entry) => [entry.externalUrl || `/articles/${entry.slug}/`, entry.date]),
+);
+for (const [key, entries] of [
+  ["home", [...articleEntries, ...projectEntries]],
+  ["articles", articleEntries],
+  ["projects", projectEntries],
+]) {
+  for (const pathname of Object.values(routes[key])) lastmodByPath.set(pathname, newest(entries));
+}
+
+const alternatesByPath = new Map(
+  Object.values(routes).flatMap(({ en, tr }) => {
+    const links = [
+      { lang: "en", url: new URL(en, SITE).href },
+      { lang: "tr", url: new URL(tr, SITE).href },
+      { lang: "x-default", url: new URL(en, SITE).href },
+    ];
+    return [
+      [en, links],
+      [tr, links],
+    ];
+  }),
+);
+
 // https://astro.build/config
 export default defineConfig({
-  site: process.env.PUBLIC_SITE_URL ?? "https://anilkaraca.com",
+  site: SITE,
   // Internal pages start loading on hover, so clicks feel instant.
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   redirects,
@@ -86,9 +143,19 @@ export default defineConfig({
     sitemap({
       // Static pages in public/ are outside Astro's routes, so list them here.
       customPages: [
-        "https://anilkaraca.com/storytelling-cheatsheet",
-        "https://anilkaraca.com/deliverables/deniz-goktas-olu-deniz/report.html",
+        `${SITE}/storytelling-cheatsheet`,
+        `${SITE}/deliverables/deniz-goktas-olu-deniz/report.html`,
       ],
+      serialize: (item) => {
+        const { pathname } = new URL(item.url);
+        const lastmod = lastmodByPath.get(pathname);
+        const links = alternatesByPath.get(pathname);
+        return {
+          ...item,
+          ...(lastmod && { lastmod: lastmod.toISOString() }),
+          ...(links && { links }),
+        };
+      },
       filter: (page) => {
         const pathname = new URL(page).pathname;
         return !/^\/(projects\/.+|ozgur-ozele-saldiri|data-journalism|developer|contact)\/?$/.test(

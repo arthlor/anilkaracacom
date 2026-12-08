@@ -62,6 +62,8 @@ const year = new Date().getFullYear();
               </li>
             ))
           }
+          {/* The cheat sheet is a static page outside the menus; this link lets crawlers find it. */}
+          <li><a href="/storytelling-cheatsheet" hreflang="en">{copy.cheatsheet}</a></li>
         </ul>
       </nav>
 
@@ -71,7 +73,8 @@ const year = new Date().getFullYear();
           {
             socialLinks.map((link) => (
               <li>
-                <a href={link.href} target="_blank" rel="noopener noreferrer">
+                {/* rel="me" says these profiles belong to the same person as this site. */}
+                <a href={link.href} target="_blank" rel="me noopener noreferrer">
                   {link.label} <span aria-hidden="true">↗</span>
                 </a>
               </li>

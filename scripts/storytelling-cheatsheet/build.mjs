@@ -124,7 +124,8 @@ function headMeta() {
     `<link rel="canonical" href="${esc(site)}">`,
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
-    `<link rel="author" href="/about">`,
+    `<link rel="author" href="/about/">`,
+    `<link rel="alternate" type="application/rss+xml" title="${esc(SITE.name)} — Articles" href="/rss.xml">`,
     `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="${esc(SITE.name)}">`,
@@ -146,7 +147,54 @@ function headMeta() {
     `<meta name="twitter:image" content="${esc(socialImage)}">`,
     `<meta name="twitter:image:alt" content="${esc(imageAlt)}">`
   );
+  tags.push(structuredData());
   return "\n" + tags.join("\n");
+}
+
+// The first publication date of the page. Change it only for a new edition.
+const PUBLISHED = "2026-12-05";
+
+// JSON-LD: the page, its author (the same person as on the rest of the site)
+// and every concept as a defined term with its own anchor, so search engines
+// and AI assistants can cite one concept by its URL.
+function structuredData() {
+  const origin = new URL(site).origin;
+  const person = { "@type": "Person", "@id": `${origin}/#person`, name: SITE.name, alternateName: "Anil Karaca", url: origin };
+  const plain = (s) => String(s).replace(/`/g, "");
+  const graph = [
+    {
+      "@type": "WebPage",
+      "@id": `${site}#page`,
+      url: site,
+      name: PAGE_TITLE,
+      headline: SOCIAL_TITLE,
+      description: description(),
+      inLanguage: "en",
+      datePublished: PUBLISHED,
+      author: person,
+      publisher: person,
+      isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: SITE.name, url: origin },
+      ...(socialImage && { image: socialImage, primaryImageOfPage: socialImage }),
+      about: ["Game writing", "Quest design", "Narrative design", "Worldbuilding", "Writing prompts for AI"],
+      audience: { "@type": "Audience", audienceType: "Game writers and narrative designers who work with AI" },
+      mainEntity: { "@id": `${site}#concepts` }
+    },
+    {
+      "@type": "DefinedTermSet",
+      "@id": `${site}#concepts`,
+      name: "Storytelling concepts for game writers",
+      hasDefinedTerm: C.map((c) => ({
+        "@type": "DefinedTerm",
+        "@id": `${site}#${c.id}`,
+        name: c.name,
+        ...(c.aka?.length && { alternateName: c.aka }),
+        description: plain(c.line),
+        url: `${site}#${c.id}`
+      }))
+    }
+  ];
+  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+  return `<script type="application/ld+json">${json}</script>`;
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");

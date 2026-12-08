@@ -37,7 +37,7 @@ const collection = {
   name: ui.title,
   mainEntity: buildArticleListSchema(
     articles.map((entry) => ({
-      href: entry.data.externalUrl ? getArticleHref(entry) : `${getArticleHref(entry)}/`,
+      href: getArticleHref(entry),
       title: entry.data.title,
     })),
   ),

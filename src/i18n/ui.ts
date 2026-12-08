@@ -53,7 +53,8 @@ export const ui = {
       switchLabel: "Bu sayfanın Türkçesi",
     },
     home: {
-      title: "Anıl Karaca — Communications. Data. Development.",
+      // The search result title. It names the work, so niche searches match it.
+      title: "Anıl Karaca — Data journalist and developer in İzmir",
       tagline: "Communications. Data. Development.",
       description:
         "Anıl Karaca is a data journalist and developer in İzmir, Türkiye. He reports with data in English and Turkish, and builds iOS apps, a Chrome extension, and a game.",
@@ -67,8 +68,9 @@ export const ui = {
       stage: "Pixel-art Anıl. Click to see what he gets up to next",
     },
     articles: {
-      title: "Articles",
-      description: "Data journalism by Anıl Karaca, in English and Turkish.",
+      title: "Data journalism on Türkiye and İzmir",
+      description:
+        "Data journalism by Anıl Karaca on Türkiye and İzmir, in English and Turkish: transit, traffic, buildings, elections, births and more.",
       kicker: "Data journalism",
       before: "Stories told with ",
       em: "data",
@@ -79,7 +81,7 @@ export const ui = {
       report: "Report",
     },
     projects: {
-      title: "Projects",
+      title: "Apps, games and tools",
       description: "Apps, games, and digital products by Anıl Karaca, and a short documentary.",
       kicker: "Products and film",
       before: "Things I ",
@@ -91,8 +93,10 @@ export const ui = {
       filmMeta: "2021 · 9 min",
     },
     about: {
-      title: "About",
-      description: "Anıl Karaca is a data journalist and developer based in İzmir.",
+      // Used as is, without the name suffix: the name leads, for name searches.
+      title: "About Anıl Karaca — data journalist and developer in İzmir",
+      description:
+        "Anıl Karaca is a data journalist and developer in İzmir, Türkiye. After ten years in newsrooms and city communications, he reports with data and builds apps.",
       kicker: "About · İzmir, Türkiye",
       before: "Hi, I’m ",
       em: "Anıl",
@@ -113,6 +117,7 @@ export const ui = {
       em: "stories",
       after: "",
       allArticles: "All articles",
+      updated: "Updated",
     },
     footer: {
       ctaQuestion: "Have a dataset, a story, or an app in mind?",
@@ -120,6 +125,7 @@ export const ui = {
       ctaEm: "talk",
       tagline: "Data journalist and developer, based in İzmir.",
       site: "Site",
+      cheatsheet: "Storytelling cheat sheet",
       elsewhere: "Elsewhere",
       copy: "Copy",
       copied: "Copied ✓",
@@ -150,7 +156,7 @@ export const ui = {
       switchLabel: "This page in English",
     },
     home: {
-      title: "Anıl Karaca — İletişim. Veri. Yazılım.",
+      title: "Anıl Karaca — İzmir’de veri gazetecisi ve yazılım geliştirici",
       tagline: "İletişim. Veri. Yazılım.",
       description:
         "Anıl Karaca, İzmir’de yaşayan bir veri gazetecisi ve yazılım geliştirici. Türkçe ve İngilizce veri haberleri hazırlıyor; iOS uygulamaları, bir Chrome eklentisi ve bir oyun geliştiriyor.",
@@ -164,8 +170,9 @@ export const ui = {
       stage: "Piksel Anıl. Sıradaki sahneyi görmek için tıklayın",
     },
     articles: {
-      title: "Yazılar",
-      description: "Anıl Karaca’nın Türkçe ve İngilizce veri haberleri.",
+      title: "Türkiye ve İzmir üzerine veri haberleri",
+      description:
+        "Anıl Karaca’nın Türkiye ve İzmir üzerine Türkçe ve İngilizce veri haberleri: toplu taşıma, trafik, binalar, seçimler, doğumlar ve daha fazlası.",
       kicker: "Veri gazeteciliği",
       before: "Veriyle anlatılan ",
       em: "hikâyeler",
@@ -176,7 +183,7 @@ export const ui = {
       report: "Rapor",
     },
     projects: {
-      title: "Projeler",
+      title: "Uygulamalar, oyunlar ve araçlar",
       description: "Anıl Karaca’nın geliştirdiği uygulamalar, oyun ve dijital ürünler ile kısa bir belgesel.",
       kicker: "Ürünler ve film",
       before: "Ürettiğim ",
@@ -188,8 +195,9 @@ export const ui = {
       filmMeta: "2021 · 9 dk.",
     },
     about: {
-      title: "Hakkımda",
-      description: "Anıl Karaca, İzmir’de yaşayan bir veri gazetecisi ve yazılım geliştirici.",
+      title: "Anıl Karaca hakkında — İzmir’de veri gazetecisi ve yazılım geliştirici",
+      description:
+        "Anıl Karaca, İzmir’de yaşayan bir veri gazetecisi ve yazılım geliştirici. Haber merkezlerinde ve kent iletişiminde geçen on yılın ardından veriyle haber yapıyor, uygulamalar geliştiriyor.",
       kicker: "Hakkımda · İzmir, Türkiye",
       before: "Merhaba, ben ",
       em: "Anıl",
@@ -210,6 +218,7 @@ export const ui = {
       em: "hikâyeler",
       after: "",
       allArticles: "Tüm yazılar",
+      updated: "Güncelleme:",
     },
     footer: {
       ctaQuestion: "Aklınızda bir veri seti, bir hikâye ya da bir uygulama mı var?",
@@ -217,6 +226,7 @@ export const ui = {
       ctaEm: "Konuşalım",
       tagline: "İzmir’de yaşayan veri gazetecisi ve yazılım geliştirici.",
       site: "Site",
+      cheatsheet: "Hikâye rehberi (İngilizce)",
       elsewhere: "Bağlantılar",
       copy: "Kopyala",
       copied: "Kopyalandı ✓",

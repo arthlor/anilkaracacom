@@ -57,6 +57,19 @@ src/styles/                 Global design system and responsive styles
 This separation prevents source files from being published accidentally while
 keeping public URLs and bundled imports explicit.
 
+## Search and AI visibility
+
+`docs/search-visibility.md` explains how the site appears in search results and
+in AI answers. It also lists the steps that you must do outside the code, for
+example in Cloudflare and in Google Search Console.
+
+After you deploy a new or changed page, tell Bing, Yandex and the other
+IndexNow engines about it:
+
+```bash
+npm run indexnow -- https://anilkaraca.com/articles/new-story/
+```
+
 ## Storytelling cheat sheet
 
 `public/storytelling-cheatsheet.html` is generated, not edited by hand. The site
