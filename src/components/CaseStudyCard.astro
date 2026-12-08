@@ -50,7 +50,7 @@ const number = String(index + 1).padStart(2, "0");
   {
     keyFigure && (
       <p class="case__figure">
-        <span class="case__value">{keyFigure.value}</span>
+        <span class="case__value nebula-text">{keyFigure.value}</span>
         <span class="case__label">{keyFigure.label}</span>
       </p>
     )
@@ -115,7 +115,6 @@ const number = String(index + 1).padStart(2, "0");
     font-weight: 600;
     line-height: 0.95;
     letter-spacing: -0.045em;
-    color: hsl(var(--accent));
     font-variant-numeric: lining-nums tabular-nums;
   }
 
@@ -145,7 +144,7 @@ const number = String(index + 1).padStart(2, "0");
 
   .case:hover .case__arrow {
     transform: translateX(3px);
-    color: hsl(var(--accent));
+    color: hsl(var(--neb-violet));
   }
 
   .case__title a::after {

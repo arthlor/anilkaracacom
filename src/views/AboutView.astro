@@ -48,8 +48,8 @@ const profile = {
       <Image
         src={photo}
         alt={ui.photoAlt}
-        widths={[360, 720]}
-        sizes="(min-width: 900px) 340px, 60vw"
+        widths={[400, 800]}
+        sizes="(min-width: 900px) 400px, 300px"
         loading="eager"
       />
     </figure>
@@ -156,7 +156,7 @@ const profile = {
 
   .about-head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
     align-items: end;
     gap: clamp(32px, 6vw, 80px);
   }
@@ -168,22 +168,68 @@ const profile = {
     margin-top: 28px;
   }
 
-  /* The photo is shot on black, so it sits in a dark frame in both themes. */
+  /* The portrait is a cutout with a transparent background. It stands on a
+     card that is a brighter window into the night sky, and the top of the
+     head rises above the card's top edge. */
   .about-photo {
-    overflow: hidden;
-    border-radius: 24px;
-    background: #000;
-    transform: rotate(1.5deg);
-    box-shadow: 0 30px 60px -30px hsl(0 0% 0% / 0.5);
+    --photo-radius: 28px;
+    position: relative;
+    isolation: isolate;
+    margin: 0;
+  }
+
+  /* The card's nebula uses the colours of the headline accents: three
+     layers of stars on large, unequal tiles so they do not line up, dust
+     lanes, a bright glow behind the head, hydrogen pink and oxygen teal
+     clouds beside the head, and a violet ground. */
+  .about-photo::before {
+    content: "";
+    position: absolute;
+    inset: 15% 0 0;
+    z-index: -1;
+    border-radius: var(--photo-radius);
+    background-image:
+      radial-gradient(circle, hsl(0 0% 100%) 0 1px, transparent 1.6px),
+      radial-gradient(circle, hsl(195 100% 92% / 0.8) 0 0.8px, transparent 1.4px),
+      radial-gradient(circle, hsl(320 100% 92% / 0.7) 0 1.2px, transparent 2px),
+      var(--nebula-dust),
+      radial-gradient(40% 35% at 50% 8%, hsl(320 100% 90% / 0.8), transparent 70%),
+      radial-gradient(55% 50% at 5% 22%, hsl(345 100% 62% / 0.8), transparent 70%),
+      radial-gradient(55% 55% at 97% 35%, hsl(176 85% 52% / 0.75), transparent 70%),
+      linear-gradient(160deg, hsl(285 60% 50%), hsl(262 65% 50%) 50%, hsl(230 70% 50%));
+    background-size:
+      137px 119px,
+      191px 163px,
+      251px 223px,
+      340px 340px,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      100% 100%;
+    background-position:
+      11px 23px,
+      67px 41px,
+      143px 97px,
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+    background-blend-mode: normal, normal, normal, multiply, screen, screen, screen, normal;
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.3),
+      0 40px 80px -40px hsl(230 40% 2% / 0.8);
   }
 
   .about-photo img {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 5;
-    object-fit: cover;
-    object-position: 52% 30%;
+    /* A soft pink backlight separates the dark hair from the night sky. */
+    filter: drop-shadow(0 0 14px hsl(320 100% 75% / 0.4));
+    /* The bottom corners follow the card, so the arms end inside it. The
+       clip reaches 48px above the image, so the backlight is not cut off. */
+    clip-path: inset(-48px 0 0 round 0 0 var(--photo-radius) var(--photo-radius));
   }
 
   .block__title {
@@ -202,7 +248,7 @@ const profile = {
     }
 
     .about-photo {
-      max-width: 260px;
+      max-width: 300px;
       grid-row: 1;
     }
   }
