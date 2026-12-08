@@ -84,6 +84,11 @@ export default defineConfig({
     react(),
     mdx(),
     sitemap({
+      // Static pages in public/ are outside Astro's routes, so list them here.
+      customPages: [
+        "https://anilkaraca.com/storytelling-cheatsheet",
+        "https://anilkaraca.com/deliverables/deniz-goktas-olu-deniz/report.html",
+      ],
       filter: (page) => {
         const pathname = new URL(page).pathname;
         return !/^\/(projects\/.+|ozgur-ozele-saldiri|data-journalism|developer|contact)\/?$/.test(

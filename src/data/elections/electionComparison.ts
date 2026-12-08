@@ -59,7 +59,7 @@ export const electionComparisonSeries: ElectionComparisonPoint[] = [
     share2019: 4.24,
     votes2024: 2625588,
     deltaShare: 1.46,
-    color: "#8B3A8B",
+    color: "var(--party-dem)",
     baselineLabel: "HDP",
   },
   {
@@ -69,7 +69,7 @@ export const electionComparisonSeries: ElectionComparisonPoint[] = [
     share2019: 7.31,
     votes2024: 2297662,
     deltaShare: -2.32,
-    color: "#002C5F",
+    color: "var(--party-mhp)",
   },
 ];
 
@@ -97,7 +97,7 @@ export const electionControlByLevel: Record<
     {
       party: "DEM",
       fullName: "Peoples' Equality and Democracy Party",
-      color: "#8B3A8B",
+      color: "var(--party-dem)",
       counts2019: 3,
       netChange: 0,
       counts2024: 3,
@@ -113,7 +113,7 @@ export const electionControlByLevel: Record<
     {
       party: "MHP",
       fullName: "Nationalist Movement Party",
-      color: "#002C5F",
+      color: "var(--party-mhp)",
       counts2019: 1,
       netChange: -1,
       counts2024: 0,
@@ -147,7 +147,7 @@ export const electionControlByLevel: Record<
     {
       party: "MHP",
       fullName: "Nationalist Movement Party",
-      color: "#002C5F",
+      color: "var(--party-mhp)",
       counts2019: 10,
       netChange: -2,
       counts2024: 8,
@@ -155,7 +155,7 @@ export const electionControlByLevel: Record<
     {
       party: "DEM",
       fullName: "Peoples' Equality and Democracy Party",
-      color: "#8B3A8B",
+      color: "var(--party-dem)",
       counts2019: 5,
       netChange: 2,
       counts2024: 7,
@@ -205,7 +205,7 @@ export const electionControlByLevel: Record<
     {
       party: "MHP",
       fullName: "Nationalist Movement Party",
-      color: "#002C5F",
+      color: "var(--party-mhp)",
       counts2019: 145,
       netChange: -23,
       counts2024: 122,
@@ -213,7 +213,7 @@ export const electionControlByLevel: Record<
     {
       party: "DEM",
       fullName: "Peoples' Equality and Democracy Party",
-      color: "#8B3A8B",
+      color: "var(--party-dem)",
       counts2019: 50,
       netChange: 15,
       counts2024: 65,
@@ -271,7 +271,7 @@ export const electionControlByLevel: Record<
     {
       party: "MHP",
       fullName: "Nationalist Movement Party",
-      color: "#002C5F",
+      color: "var(--party-mhp)",
       counts2019: 89,
       netChange: 9,
       counts2024: 98,
@@ -287,7 +287,7 @@ export const electionControlByLevel: Record<
     {
       party: "DEM",
       fullName: "Peoples' Equality and Democracy Party",
-      color: "#8B3A8B",
+      color: "var(--party-dem)",
       counts2019: 12,
       netChange: -2,
       counts2024: 10,

@@ -1,0 +1,377 @@
+/* ===========================================
+   ARTICLE VISUALIZATION SYSTEM
+   Shared by the interactive charts.
+   =========================================== */
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .viz-controls {
+    justify-content: flex-start;
+  }
+
+  .viz-toggle {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding-inline: 0.95rem;
+  }
+
+  .viz-select {
+    min-height: 2.75rem;
+  }
+}
+
+.viz-controls-drawer {
+  width: 100%;
+}
+
+.viz-controls-drawer__trigger {
+  display: flex;
+  min-height: 2.75rem;
+  width: 100%;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted));
+  padding: 0.65rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.viz-controls-drawer__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.viz-controls-drawer__trigger::after {
+  content: "▾";
+  color: hsl(var(--muted-foreground));
+  transition: transform 180ms ease;
+}
+
+.viz-controls-drawer[open] .viz-controls-drawer__trigger::after {
+  transform: rotate(180deg);
+}
+
+.viz-controls-drawer__panel {
+  margin-top: 0.65rem;
+}
+
+.viz-controls-drawer__panel .viz-controls {
+  justify-content: flex-start;
+}
+
+.viz-scroll-region {
+  position: relative;
+}
+
+.viz-scroll-region::before,
+.viz-scroll-region::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 12;
+  width: 1.75rem;
+  pointer-events: none;
+}
+
+.viz-scroll-region::before {
+  left: 0;
+  background: linear-gradient(90deg, hsl(var(--card) / 0.94), transparent);
+}
+
+.viz-scroll-region::after {
+  right: 0;
+  background: linear-gradient(270deg, hsl(var(--card) / 0.94), transparent);
+}
+
+.viz-scroll-hint {
+  display: none;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+@media (max-width: 1024px) {
+  .viz-scroll-hint {
+    display: block;
+  }
+}
+
+.viz-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--muted));
+}
+
+.viz-toggle {
+  min-height: 2.2rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.viz-toggle:hover,
+.viz-toggle:focus-visible {
+  color: hsl(var(--foreground));
+  outline: none;
+}
+
+.viz-toggle[data-active="true"] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.12);
+}
+
+.viz-search,
+.viz-select {
+  min-height: 2.5rem;
+  max-width: 100%;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+}
+
+.viz-search {
+  width: min(100%, 220px);
+  padding: 0 0.95rem;
+}
+
+.viz-select {
+  padding: 0 2rem 0 0.95rem;
+}
+
+.viz-search::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.viz-search:focus,
+.viz-select:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.15);
+}
+
+/* Thin range slider used by chart year controls. */
+.viz-range {
+  height: 36px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.viz-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: hsl(var(--border));
+}
+
+.viz-range::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: hsl(var(--border));
+}
+
+.viz-range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -7px;
+  appearance: none;
+  border: 2px solid hsl(var(--card));
+  border-radius: 50%;
+  background: hsl(var(--foreground));
+}
+
+.viz-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid hsl(var(--card));
+  border-radius: 50%;
+  background: hsl(var(--foreground));
+}
+
+.viz-insight {
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--muted));
+  padding: 0.85rem;
+}
+
+.viz-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0;
+  color: hsl(var(--muted-foreground));
+}
+
+.viz-stat-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.viz-stat {
+  padding: 0.85rem 0;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.viz-stat strong {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: hsl(var(--foreground));
+}
+
+.viz-note {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: hsl(var(--muted-foreground));
+}
+
+.viz-ranking-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.viz-ranking-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.7rem 0.8rem;
+  border-radius: 12px;
+  background: hsl(var(--muted));
+  transition: background 180ms ease;
+}
+
+.viz-ranking-item:hover,
+.viz-ranking-item:focus-visible {
+  background: hsl(var(--foreground) / 0.07);
+  outline: none;
+}
+
+.viz-ranking-item[data-active="true"] {
+  background: hsl(var(--primary) / 0.1);
+}
+
+.viz-divider {
+  height: 1px;
+  background: hsl(var(--border));
+}
+
+.article-chart-readout .viz-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.55rem 0.9rem;
+}
+
+.article-chart-readout .viz-stat {
+  border-top: 0;
+  border-left: 1px solid hsl(var(--border));
+  padding: 0.15rem 0 0.2rem 0.8rem;
+}
+
+.article-chart-readout .viz-stat strong {
+  margin-top: 0.25rem;
+  font-size: 1rem;
+}
+
+.article-chart-readout .viz-divider {
+  display: none;
+}
+
+.article-chart-readout .viz-note {
+  max-width: 68rem;
+}
+
+/* ===========================================
+   MOTION
+   =========================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Theme switch: a plain cross-fade, no ripple. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+/* ===========================================
+   CHART THEME OVERRIDES (light mode)
+   Older charts hard-code white strokes for dark backgrounds.
+   =========================================== */
+html:not(.dark) svg line[stroke^="rgba(255,255,255"],
+html:not(.dark) svg path[stroke^="rgba(255,255,255"] {
+  stroke: hsl(var(--border)) !important;
+}
+
+html:not(.dark) svg text[class*="fill-[rgba(243,241,235"],
+html:not(.dark) svg text[class*="fill-white"],
+html:not(.dark) svg text[class*="text-white"] {
+  fill: hsl(var(--muted-foreground)) !important;
+}
+
+html:not(.dark) svg text[fill^="rgba(255,255,255"] {
+  fill: hsl(var(--muted-foreground)) !important;
+}
+
+html:not(.dark) svg rect[fill^="rgba(255,255,255"] {
+  fill: hsl(var(--muted) / 0.3) !important;
+}
+
+/* Shared chart tooltip (rendered into <body>, see ChartTooltip.tsx). */
+.chart-tooltip {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 140ms ease,
+    transform 180ms var(--ease);
+}
+
+.chart-tooltip[data-placement="below"] {
+  transform: translateY(-4px);
+}
+
+.chart-tooltip[data-ready] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-tooltip {
+    transition: none;
+  }
+}

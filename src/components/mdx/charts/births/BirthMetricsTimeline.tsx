@@ -186,7 +186,8 @@ function MetricStrip({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const height = 104;
-  const pad = { left: 40, right: 8, top: 16, bottom: 22 };
+  // The right margin holds the value label of the last year.
+  const pad = { left: 40, right: 38, top: 16, bottom: 22 };
   const min = Math.min(...values);
   const max = Math.max(...values);
   const x = scaleLinear()
@@ -203,6 +204,22 @@ function MetricStrip({
   const activeX = x(years[activeIndex] ?? firstYear);
   const activeValue = values[activeIndex] ?? min;
   const [low, high] = y.domain() as [number, number];
+  // The last year is labelled in the right margin, beside its point.
+  const atEnd = activeIndex === values.length - 1;
+  const nearLeft = activeX < pad.left + 36;
+  const labelAnchor = atEnd ? "start" : nearLeft ? "start" : "middle";
+  const labelX = atEnd ? activeX + 8 : nearLeft ? activeX + 9 : activeX;
+  // Put the label on the side away from the neighbouring segments, unless
+  // that would push it into the top edge or onto the year axis.
+  const neighbours = [values[activeIndex - 1], values[activeIndex + 1]].filter(
+    (value): value is number => value !== undefined,
+  );
+  const neighbourMean =
+    neighbours.reduce((sum, value) => sum + value, 0) /
+    Math.max(neighbours.length, 1);
+  const fitsAbove = y(activeValue) - 9 >= 12;
+  const fitsBelow = y(activeValue) + 15 <= height - pad.bottom - 2;
+  const labelBelow = !fitsAbove || (neighbourMean > activeValue && fitsBelow);
 
   return (
     <section
@@ -276,11 +293,24 @@ function MetricStrip({
             stroke="hsl(var(--card))"
             strokeWidth={2}
           />
+          {/* The label sits beside the point at either end and above it
+              elsewhere (below when the point is at the top), with a card
+              halo so the guide line and series never run through it. */}
           <text
-            x={Math.min(Math.max(activeX, pad.left + 18), width - 22)}
-            y={y(activeValue) - 9}
-            textAnchor="middle"
+            x={labelX}
+            y={
+              atEnd
+                ? y(activeValue) + 4
+                : labelBelow
+                  ? y(activeValue) + 15
+                  : y(activeValue) - 9
+            }
+            textAnchor={labelAnchor}
             className="fill-foreground font-mono text-[11px]"
+            stroke="hsl(var(--card))"
+            strokeWidth={3}
+            strokeLinejoin="round"
+            paintOrder="stroke"
           >
             {format(activeValue, digits)}
           </text>

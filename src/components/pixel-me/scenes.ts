@@ -535,3 +535,44 @@ const fishing: Scene = {
 };
 
 export const scenes: Scene[] = [desk, walk, lift, bike, fishing, gaming];
+
+/* Turkish captions for the /tr pages, by scene id, in the same order and with
+   the same links as the English ones. */
+export const linesTr: Record<string, readonly Caption[]> = {
+  desk: [
+    ["Claude’la tartışıyor", "Claude geri adım attı", "projects"],
+    ["bir CSV’yi habere dönüştürüyor", "haber teslim edildi ✓", "article"],
+    ['git commit -m "son_v3"', "cuma akşamı canlıya aldı", "github"],
+    ["birinin tablosunu temizliyor", "47 birleştirilmiş hücreden sonra…"],
+  ],
+  walk: [
+    ["merge conflict sonrası kafa dağıtıyor"],
+    ["sıradaki haberin peşinde"],
+    ["doktor tavsiyesiyle doğada"],
+    ["10 bin adım, 3 yeni uygulama fikri"],
+  ],
+  bike: [
+    ["Kordon boyunca pedal çeviriyor"],
+    ["teslim saatinden kaçıyor"],
+    ["işe gidiş: sıfır emisyon"],
+    ["İzmir gün batımının peşinde"],
+  ],
+  lift: [
+    ["bacak gününü asla atlamaz"],
+    ["node_modules’tan bile ağır"],
+    ["aykırı değer tespit edildi: baldırlar"],
+    ["tekrarlar > pişmanlıklar"],
+  ],
+  games: [
+    ["son bir bölüm daha", "yeni rekor!", "nevaland"],
+    ["oyun tasarımı “araştırıyor”", "araştırma tamamlandı", "nevaland"],
+    ["son oyun, söz", "…tamam, bir tane daha"],
+    ["yan görevde speedrun", "gg"],
+  ],
+  fishing: [
+    ["oltalama yapıyor, yasal olanından", "bir tane yakaladı!"],
+    ["bir bayt bekliyor", "yakaladı… bir çizme"],
+    ["manşet avında", "inanın, daha büyüktü", "articles"],
+    ["ağı geniş atıyor", "yakala ve bırak"],
+  ],
+};

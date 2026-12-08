@@ -532,7 +532,11 @@ function IzmirSkyline3D() {
     ) => {
       const mesh = new THREE.InstancedMesh(
         new THREE.BoxGeometry(size, thickness, size),
-        new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.4 }),
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness,
+          envMapIntensity: 0.4,
+        }),
         city.pads.length,
       );
       city.pads.forEach((pad, index) => {
@@ -656,7 +660,11 @@ function IzmirSkyline3D() {
         geometry,
         new Float32Array(items.length),
       );
-      const mesh = new THREE.InstancedMesh(geometry, detailMaterial, items.length);
+      const mesh = new THREE.InstancedMesh(
+        geometry,
+        detailMaterial,
+        items.length,
+      );
       items.forEach((tree, index) => {
         quaternion.setFromAxisAngle(up, tree.rotation);
         matrix.compose(
@@ -697,7 +705,15 @@ function IzmirSkyline3D() {
           gl.UNSIGNED_BYTE,
           center,
         );
-        gl.readPixels(2, gl.drawingBufferHeight - 3, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, corner);
+        gl.readPixels(
+          2,
+          gl.drawingBufferHeight - 3,
+          1,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          corner,
+        );
         debugLog(
           `frame ${frames} calls ${renderer.info.render.calls} tris ${renderer.info.render.triangles}` +
             ` center ${[...center].join(",")} corner ${[...corner].join(",")} glErr ${gl.getError()}` +
@@ -854,7 +870,11 @@ function IzmirSkyline3D() {
       setHoveredDistrict(null);
       setActiveMobileTab("info");
       setHighlight(district);
-      const nextTarget = new THREE.Vector3(district.x, LAND_TOP + 0.3, district.z);
+      const nextTarget = new THREE.Vector3(
+        district.x,
+        LAND_TOP + 0.3,
+        district.z,
+      );
       const offset = camera.position.clone().sub(controls.target).normalize();
       // Small city districts get a close look; big rural ones stay wide.
       const size = Math.sqrt(districtArea.get(district.district) ?? 64);
@@ -899,8 +919,7 @@ function IzmirSkyline3D() {
           break;
         }
         const shapeDistrict = intersection.object.userData.districtData as
-          | DistrictData
-          | undefined;
+          DistrictData | undefined;
         if (shapeDistrict) {
           district = shapeDistrict;
           break;
@@ -991,7 +1010,9 @@ function IzmirSkyline3D() {
 
     controls.update();
     setHighlight(selectedDistrictRef.current);
-    container.dataset.setupMs = String(Math.round(performance.now() - setupStarted));
+    container.dataset.setupMs = String(
+      Math.round(performance.now() - setupStarted),
+    );
     debugLog(`setup ${container.dataset.setupMs} ms`);
     if (!reducedMotion) animateCamera(initialCamera, initialTarget, 900);
 
@@ -1255,7 +1276,7 @@ function IzmirSkyline3D() {
                   {formatNumber(activeDistrict.total_buildings)} kayıt · 20+
                   kat:{" "}
                   <span className="text-white">
-                    {activeDistrict.tiers.tier_20_plus}
+                    {formatNumber(activeDistrict.tiers.tier_20_plus)}
                   </span>
                 </div>
               </div>
@@ -1391,7 +1412,7 @@ function DistrictInfo({ district }: { district: DistrictData }) {
         {TIER_ORDER.map((tier) => (
           <span
             key={tier}
-            title={`${TIER_META[tier].label}: %${((district.tiers[tier] / total) * 100).toFixed(1)}`}
+            title={`${TIER_META[tier].label}: %${((district.tiers[tier] / total) * 100).toFixed(1).replace(".", ",")}`}
             style={{
               width: `${(district.tiers[tier] / total) * 100}%`,
               backgroundColor: TIER_DARK_HEX[tier],

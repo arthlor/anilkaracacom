@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 import ArticleChartFrame from "@/components/case-study/ArticleChartFrame";
 import { formatNumber } from "@/components/case-study/chartTheme";
 import data from "@/data/fire-service/itfaiye_processed.json";
+import { ChartTooltip } from "../shared/ChartTooltip";
 
 const activityLabelsTr: Record<string, string> = {
   search_rescue: "Arama ve Kurtarma",
@@ -67,9 +68,7 @@ export default function ItfaiyeSeasonalityHeatmap({
   });
 
   const [tooltip, setTooltip] = useState<{
-    x: number;
-    y: number;
-    show: boolean;
+    anchor: DOMRect;
     title: string;
     content: string;
   } | null>(null);
@@ -110,18 +109,12 @@ export default function ItfaiyeSeasonalityHeatmap({
     monthIndex: number,
     value: number,
   ) => {
-    const svgElement = e.currentTarget.closest("svg");
-    if (!svgElement) return;
-    const svgRect = svgElement.getBoundingClientRect();
-    const elemRect = e.currentTarget.getBoundingClientRect();
-
+    const anchor = e.currentTarget.getBoundingClientRect();
     const activityLabel = activityLabelsTr[activity] ?? activity;
 
     setHoveredCell({ activity, monthIndex, value });
     setTooltip({
-      x: elemRect.left - svgRect.left + elemRect.width / 2,
-      y: elemRect.top - svgRect.top - 8,
-      show: true,
+      anchor,
       title: `${monthName} · ${activityLabel}`,
       content: `Aylık ortalama ${formatNumber(value, "tr-TR")} görev`,
     });
@@ -152,11 +145,44 @@ export default function ItfaiyeSeasonalityHeatmap({
   };
   const activeCell = hoveredCell ?? selectedCell;
 
+  // Roving focus: one cell is in the tab order, arrow keys move between cells.
+  const handleGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+    };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const row = Math.min(
+      Math.max(activities.indexOf(selectedCell.activity) + move[0], 0),
+      activities.length - 1,
+    );
+    const monthIndex = Math.min(
+      Math.max(selectedCell.monthIndex + move[1], 0),
+      monthlyData.length - 1,
+    );
+    const activity = activities[row] ?? selectedCell.activity;
+    const value =
+      (monthlyData[monthIndex] as Record<string, number> | undefined)?.[
+        activity
+      ] ?? 0;
+    setSelectedCell({ activity, monthIndex, value });
+    setHoveredCell({ activity, monthIndex, value });
+    event.currentTarget
+      .querySelector<HTMLButtonElement>(
+        `[data-fire-heat-cell="${activity}-${monthIndex}"]`,
+      )
+      ?.focus();
+  };
+
   if (pureCanvas) {
     return (
       <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-2">
-        <div className="flex min-h-11 items-center justify-between gap-2">
-          <p className="flex min-w-0 items-baseline gap-2 text-sm text-foreground">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="flex min-w-0 flex-1 basis-56 items-baseline gap-2 text-sm text-foreground">
             <span className="truncate">
               {months[activeCell.monthIndex]} ·{" "}
               {activityLabelsTr[activeCell.activity] ?? activeCell.activity}
@@ -166,7 +192,7 @@ export default function ItfaiyeSeasonalityHeatmap({
             </strong>
           </p>
           <div
-            className="flex shrink-0 items-center rounded-full border border-border bg-background/80 p-0.5"
+            className="ml-auto flex shrink-0 items-center rounded-full border border-border bg-background/80 p-0.5"
             role="group"
             aria-label="Renk ölçeği"
           >
@@ -195,7 +221,7 @@ export default function ItfaiyeSeasonalityHeatmap({
             {months.map((month) => (
               <span
                 key={month}
-                className="truncate text-center font-mono text-[10px] text-muted-foreground"
+                className="truncate text-center font-mono text-[10px] text-muted-foreground max-sm:even:invisible"
               >
                 {month.slice(0, 3)}
               </span>
@@ -223,8 +249,9 @@ export default function ItfaiyeSeasonalityHeatmap({
               gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
               gridTemplateRows: "repeat(8, minmax(0, 1fr))",
             }}
-            role="grid"
-            aria-label="Aylara göre yangın dışı görev yoğunluğu"
+            role="group"
+            aria-label="Aylara göre yangın dışı görev yoğunluğu. Hücreler arasında ok tuşlarıyla gezinin."
+            onKeyDown={handleGridKeyDown}
           >
             {activities.flatMap((activity) =>
               monthlyData.map((monthRow: any, monthIndex: number) => {
@@ -250,9 +277,8 @@ export default function ItfaiyeSeasonalityHeatmap({
                         : "none",
                     }}
                     data-fire-heat-cell={`${activity}-${monthIndex}`}
-                    role="gridcell"
                     aria-label={label}
-                    aria-selected={isSelected}
+                    aria-pressed={isSelected}
                     tabIndex={isSelected ? 0 : -1}
                     title={label}
                     onMouseEnter={() =>
@@ -279,8 +305,7 @@ export default function ItfaiyeSeasonalityHeatmap({
             <span
               className="h-1.5 w-20 rounded-full"
               style={{
-                background:
-                  "linear-gradient(90deg, #2a78d60a, #2a78d6)",
+                background: "linear-gradient(90deg, #2a78d60a, #2a78d6)",
               }}
             />
             Çok
@@ -298,30 +323,22 @@ export default function ItfaiyeSeasonalityHeatmap({
   const chartCore = (
     <div className="relative overflow-x-auto rounded-xl border border-border bg-card/70 p-3 shadow-[0_8px_30px_hsl(var(--foreground)/0.08)] backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
       <p className="viz-scroll-hint">Kaydırarak tüm ayları görün →</p>
-      {/* HTML Tooltip */}
-      <AnimatePresence>
+      <ChartTooltip
+        anchor={tooltip?.anchor ?? null}
+        onDismiss={handleCellLeave}
+        className="max-w-[220px]"
+      >
         {tooltip && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 350, damping: 25 }}
-            className="pointer-events-none absolute z-30 max-w-[200px] rounded-lg border border-border bg-popover/95 px-3.5 py-1.5 text-[11px] text-popover-foreground shadow-2xl backdrop-blur-md"
-            style={{
-              left: tooltip.x,
-              top: tooltip.y,
-              transform: "translate(-50%, -100%)",
-            }}
-          >
+          <>
             <div className="mb-1 border-b border-border pb-0.5 font-bold text-foreground">
               {tooltip.title}
             </div>
             <div className="text-[11px] text-muted-foreground">
               {tooltip.content}
             </div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </ChartTooltip>
 
       <div className="min-w-[620px] h-[340px] relative mt-4">
         {/* Draw SVG Heatmap */}
@@ -395,7 +412,9 @@ export default function ItfaiyeSeasonalityHeatmap({
                         rx={3}
                         fill="transparent"
                         animate={{
-                          stroke: isHovered ? "#ffffff" : "transparent",
+                          stroke: isHovered
+                            ? "hsl(var(--foreground))"
+                            : "hsla(0, 0%, 0%, 0)",
                           strokeWidth: isHovered ? 1.5 : 0,
                         }}
                       />

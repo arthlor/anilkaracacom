@@ -1,31 +1,47 @@
 ---
 import PixelHead from "./pixel-me/PixelHead.astro";
-import { navigationLinks, siteConfig, socialLinks } from "../lib/site";
+import { siteConfig, socialLinks } from "../lib/site";
+import { languages, navLinks, path, stripSlash, t, type Lang } from "../i18n/ui";
 
-const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
-const isActive = (href: string) =>
-  href === "/"
-    ? currentPath === "/"
-    : currentPath === href || currentPath.startsWith(`${href}/`);
-const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
+interface Props {
+  lang: Lang;
+  /** The same page in the other language. */
+  altHref: string;
+}
+
+const { lang, altHref } = Astro.props;
+const copy = t(lang).nav;
+const other: Lang = lang === "tr" ? "en" : "tr";
+const home = path("home", lang);
+const contactHref = `${path("about", lang)}#contact`;
+
+const currentPath = stripSlash(Astro.url.pathname);
+const isActive = (href: string) => {
+  const target = stripSlash(href);
+  return href === home
+    ? currentPath === target
+    : currentPath === target || currentPath.startsWith(`${target}/`);
+};
+const navigationLinks = navLinks(lang);
+const menuLinks = [{ href: home, label: copy.home }, ...navigationLinks];
 ---
 
 <header
   class="nav"
   data-nav
-  data-brand={currentPath === "/" ? "away" : undefined}
+  data-brand={currentPath === home ? "away" : undefined}
 >
   <div class="nav__bar container">
     <a
-      href="/"
+      href={home}
       class="nav__brand"
-      aria-current={isActive("/") ? "page" : undefined}
+      aria-current={isActive(home) ? "page" : undefined}
     >
       <PixelHead size={20} class="nav__mark" />
       <span>{siteConfig.displayName}</span>
     </a>
 
-    <nav class="nav__links" aria-label="Main">
+    <nav class="nav__links" aria-label={copy.main}>
       {
         navigationLinks.map((link) => (
           <a
@@ -43,7 +59,7 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
         type="button"
         class="nav__icon"
         data-theme-toggle
-        aria-label="Toggle dark mode"
+        aria-label={copy.theme}
       >
         <svg class="nav__sun" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
@@ -56,7 +72,17 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
         </svg>
       </button>
 
-      <a class="nav__contact" href="/about#contact">Contact</a>
+      <a
+        class="nav__lang"
+        href={altHref}
+        hreflang={other}
+        lang={other}
+        aria-label={copy.switchLabel}
+        data-track-event="switch_language"
+        data-track-label={other}>{languages[other].short}</a
+      >
+
+      <a class="nav__contact" href={contactHref}>{copy.contact}</a>
 
       <button
         type="button"
@@ -64,7 +90,7 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
         data-menu-toggle
         aria-expanded="false"
         aria-controls="nav-menu"
-        aria-label="Menu"
+        aria-label={copy.menu}
       >
         <span class="nav__burger" aria-hidden="true"></span>
       </button>
@@ -73,7 +99,7 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
 </header>
 
 <div id="nav-menu" class="menu" hidden>
-  <nav class="container" aria-label="Menu">
+  <nav class="container" aria-label={copy.menu}>
     <ul class="menu__links">
       {
         menuLinks.map((link, index) => (
@@ -93,7 +119,10 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
     </ul>
 
     <div class="menu__footer">
-      <a class="button menu__contact" href="/about#contact">Get in touch</a>
+      <a class="button menu__contact" href={contactHref}>{copy.getInTouch}</a>
+      <a class="menu__lang" href={altHref} hreflang={other} lang={other}>
+        {copy.switchTo}
+      </a>
       <a class="menu__email" href={`mailto:${siteConfig.contactEmail}`}>
         {siteConfig.contactEmail}
       </a>
@@ -115,15 +144,22 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
 <script>
   const root = document.documentElement;
   const storageKey = root.dataset.themeStorageKey || "anilkaraca-theme";
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  // The browser's own chrome matches what is under the header: the night
+  // sky at the top of the page, the page's colour below it.
+  const SKY_COLOR = "#05060b";
+  const pageColor = () => (root.classList.contains("dark") ? "#090a0e" : "#f4f2ee");
+  let overSky: boolean | null = null;
+  const syncThemeColor = () => {
+    themeColor?.setAttribute("content", overSky ? SKY_COLOR : pageColor());
+  };
 
   document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
     const next = root.classList.contains("dark") ? "light" : "dark";
     const apply = () => {
       root.classList.toggle("dark", next === "dark");
       root.dataset.theme = next;
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", next === "dark" ? "#111110" : "#fbfaf9");
+      syncThemeColor();
       try {
         localStorage.setItem(storageKey, next);
       } catch {
@@ -168,12 +204,48 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
     }
   }
 
-  // The hairline appears once content scrolls under the bar.
-  const onScroll = () => {
-    if (header) header.dataset.scrolled = String(window.scrollY > 4);
+  // Over the night sky the bar is clear and wears the dark tokens. Past the
+  // middle of the sky's fade it turns into frosted glass in the page's own
+  // colours, and the hairline appears. The sky publishes where it fades.
+  // Work happens at most once a frame, and only when a state changes.
+  let skyEdge = Number(root.dataset.skyEdge) || 0;
+  let navHeight = header?.offsetHeight ?? 52;
+  let scrolled: boolean | null = null;
+  let queued = false;
+
+  const sync = () => {
+    queued = false;
+    if (!header) return;
+    const y = window.scrollY;
+    const nextScrolled = y > 4;
+    if (nextScrolled !== scrolled) {
+      scrolled = nextScrolled;
+      header.dataset.scrolled = String(scrolled);
+    }
+    const open = header.dataset.open === "true";
+    const nextOver = skyEdge > 0 && !open && y + navHeight / 2 < skyEdge;
+    if (nextOver !== overSky) {
+      overSky = nextOver;
+      header.classList.toggle("theme-dark", overSky);
+      header.dataset.sky = overSky ? "over" : "past";
+      syncThemeColor();
+    }
   };
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
+
+  const queueSync = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(sync);
+  };
+
+  sync();
+  window.addEventListener("scroll", queueSync, { passive: true });
+  window.addEventListener("sky:layout", () => {
+    skyEdge = Number(root.dataset.skyEdge) || 0;
+    navHeight = header?.offsetHeight ?? navHeight;
+    queueSync();
+  });
+  window.addEventListener("themechange", syncThemeColor);
 
   const setOpen = (open: boolean) => {
     if (!toggle || !menu || !header) return;
@@ -182,6 +254,7 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
     header.dataset.open = String(open);
     document.body.style.overflow = open ? "hidden" : "";
     if (open) menu.querySelector<HTMLElement>("a")?.focus();
+    sync();
   };
 
   toggle?.addEventListener("click", () => {
@@ -210,19 +283,27 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
     top: 0;
     z-index: 100;
     border-bottom: 1px solid transparent;
-    background: hsl(var(--background) / 0.82);
-    backdrop-filter: saturate(1.8) blur(20px);
-    -webkit-backdrop-filter: saturate(1.8) blur(20px);
-    transition: border-color 250ms ease;
+    /* Clear over the night sky, so the sky runs behind it. */
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    transition:
+      color 320ms ease,
+      border-color 320ms ease,
+      background-color 320ms ease;
   }
 
-  .nav[data-scrolled="true"],
+  /* Frosted once page content scrolls under it. Over the sky it stays clear:
+     blurring a sky that moves every frame would cost a pass per frame. */
+  .nav[data-scrolled="true"]:not([data-sky="over"]),
   .nav[data-open="true"] {
     border-bottom-color: hsl(var(--border));
+    background-color: hsl(var(--background) / 0.82);
+    backdrop-filter: saturate(1.8) blur(20px);
+    -webkit-backdrop-filter: saturate(1.8) blur(20px);
   }
 
   .nav[data-open="true"] {
-    background: hsl(var(--background));
+    background-color: hsl(var(--background));
   }
 
   .nav__bar {
@@ -307,7 +388,9 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
     color: hsl(var(--background));
     font-size: 0.8125rem;
     font-weight: 500;
-    transition: background-color 200ms ease;
+    transition:
+      color 320ms ease,
+      background-color 320ms ease;
   }
 
   .nav__contact:hover {
@@ -327,6 +410,34 @@ const menuLinks = [{ href: "/", label: "Home" }, ...navigationLinks];
     transition:
       color 200ms ease,
       background-color 200ms ease;
+  }
+
+  /* Language switch: a quiet two-letter pill next to the theme toggle. */
+  .nav__lang {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: hsl(var(--foreground) / 0.68);
+    transition:
+      color 200ms ease,
+      background-color 200ms ease;
+  }
+
+  .nav__lang:hover {
+    background: hsl(var(--foreground) / 0.06);
+    color: hsl(var(--foreground));
+  }
+
+  .menu__lang {
+    justify-self: center;
+    font-weight: 500;
+    color: hsl(var(--primary));
   }
 
   .nav__icon:hover {

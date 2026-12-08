@@ -115,6 +115,11 @@ export default function IncidentHeatmap({
     ...matrix.flatMap((row) => row.map((cell) => Math.abs(cell.delta))),
     1,
   );
+  // The cells' colour scale, for the legends: in difference mode blue for
+  // fewer incidents and red for more, both fading to nothing at no change.
+  const ramp = compareMode
+    ? "linear-gradient(90deg, rgb(42 120 214), rgb(42 120 214 / 0.08) 50%, rgb(227 73 72 / 0.08) 50%, rgb(227 73 72))"
+    : "linear-gradient(90deg, hsl(var(--primary) / 0.07), hsl(var(--primary)))";
 
   const dayTotals = useMemo(() => {
     return daysOrder.map((day, dayIndex) => {
@@ -434,7 +439,7 @@ export default function IncidentHeatmap({
           style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}
           aria-hidden="true"
         >
-          <span className="col-start-[18] col-span-3 truncate text-center text-[11px] font-medium text-muted-foreground">
+          <span className="col-start-[18] col-span-3 flex justify-center whitespace-nowrap text-[11px] font-medium text-muted-foreground">
             Peak 17–19
           </span>
         </div>
@@ -568,6 +573,22 @@ export default function IncidentHeatmap({
           );
         })}
       </div>
+
+      {pureCanvas && (
+        <div className="flex min-h-5 items-center gap-2 text-[11px] font-medium text-muted-foreground">
+          <span className="shrink-0">
+            {compareMode ? `Fewer than ${compareYear}` : "Fewer"}
+          </span>
+          <span
+            className="h-1.5 min-w-10 max-w-48 flex-1 rounded-full"
+            style={{ background: ramp }}
+            aria-hidden="true"
+          />
+          <span className="shrink-0">
+            {compareMode ? `More than ${compareYear}` : "More incidents"}
+          </span>
+        </div>
+      )}
     </div>
   );
 
@@ -635,7 +656,7 @@ export default function IncidentHeatmap({
             <p className="viz-label">Color scale</p>
             {compareMode ? (
               <div className="space-y-2">
-                <div className="h-3 rounded-full bg-[linear-gradient(90deg,#68d3f5,hsl(var(--border)),#f46f88)]" />
+                <div className="h-3 rounded-full" style={{ background: ramp }} />
                 <div className="flex justify-between text-[11px] text-muted-foreground">
                   <span>Quieter than {compareYear}</span>
                   <span>Busier in {activeYear}</span>
@@ -643,7 +664,7 @@ export default function IncidentHeatmap({
               </div>
             ) : (
               <div className="space-y-2">
-                <div className="h-3 rounded-full bg-[linear-gradient(90deg,#1b1b1b,#7af298)]" />
+                <div className="h-3 rounded-full" style={{ background: ramp }} />
                 <div className="flex justify-between text-[11px] text-muted-foreground">
                   <span>Low</span>
                   <span>High</span>

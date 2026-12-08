@@ -3,19 +3,35 @@ import MainLayout from "../layouts/MainLayout.astro";
 ---
 
 <MainLayout title="Page not found" description="This page could not be found." noindex>
-  <section class="page-head container not-found">
-    <h1 class="t-display">Page not found.</h1>
+  <section class="page-head container not-found space-hero theme-dark">
+    <p class="kicker">Error 404</p>
+    <h1 class="t-display">This page has <em>wandered off</em>.</h1>
     <p class="t-lede">The link may be old, or the page has moved.</p>
     <p class="not-found__links">
       <a class="more" href="/">Home</a>
-      <a class="more" href="/articles">Articles</a>
+      <a class="more" href="/articles/">Articles</a>
+      <a class="more" href="/projects/">Projects</a>
     </p>
+    <div class="not-found__tr" lang="tr">
+      <p class="t-lede">Aradığınız sayfa bulunamadı. Bağlantı eski olabilir ya da sayfa taşınmış olabilir.</p>
+      <p class="not-found__links">
+        <a class="more" href="/tr/">Ana sayfa</a>
+        <a class="more" href="/tr/yazilar/">Yazılar</a>
+        <a class="more" href="/tr/projeler/">Projeler</a>
+      </p>
+    </div>
   </section>
 </MainLayout>
 
 <style>
   .not-found {
     min-height: 60vh;
+  }
+
+  .not-found__tr {
+    margin-top: 56px;
+    padding-top: 28px;
+    border-top: 1px solid hsl(var(--border));
   }
 
   .not-found__links {

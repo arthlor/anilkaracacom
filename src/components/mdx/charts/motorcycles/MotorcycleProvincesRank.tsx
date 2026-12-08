@@ -110,9 +110,11 @@ function MotorcycleProvincesRank() {
         </div>
       }
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <span>Kaynak: TÜİK motorlu kara taşıtları</span>
-          <span className="font-mono">Haziran 2026</span>
+          <span className="ml-auto whitespace-nowrap font-mono">
+            Haziran 2026
+          </span>
         </div>
       }
     >

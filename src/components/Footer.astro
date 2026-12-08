@@ -1,21 +1,37 @@
 ---
 import PixelHead from "./pixel-me/PixelHead.astro";
-import { navigationLinks, siteConfig, socialLinks } from "../lib/site";
+import { siteConfig, socialLinks } from "../lib/site";
+import { navLinks, path, t, type Lang } from "../i18n/ui";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const copy = t(lang).footer;
+const navigationLinks = navLinks(lang);
 
 const year = new Date().getFullYear();
 ---
 
 <footer class="footer">
   <div class="container">
+    <p class="footer__cta t-headline">
+      {copy.ctaQuestion}{" "}
+      <a
+        href={`mailto:${siteConfig.contactEmail}`}
+        data-track-event="contact_click"
+        data-track-label="Footer CTA">{copy.ctaBefore}<em>{copy.ctaEm}</em>&nbsp;<span aria-hidden="true">→</span></a
+      >
+    </p>
+
     <div class="footer__main">
       <div class="footer__brand">
-        <a class="footer__name" href="/">
+        <a class="footer__name" href={path("home", lang)}>
           <PixelHead size={36} />
           <span>{siteConfig.displayName}</span>
         </a>
-        <p class="footer__tagline">
-          {siteConfig.role}, based in {siteConfig.location.split(",")[0]}.
-        </p>
+        <p class="footer__tagline">{copy.tagline}</p>
         <div class="footer__contact">
           <a
             class="footer__email"
@@ -27,15 +43,17 @@ const year = new Date().getFullYear();
             type="button"
             class="footer__copy"
             data-copy-email={siteConfig.contactEmail}
+            data-copied-text={copy.copied}
+            data-copied-status={copy.copiedStatus}
           >
-            Copy
+            {copy.copy}
           </button>
           <span class="visually-hidden" role="status" data-copy-status></span>
         </div>
       </div>
 
       <nav class="footer__col" aria-labelledby="footer-site">
-        <h2 id="footer-site" class="footer__heading">Site</h2>
+        <h2 id="footer-site" class="footer__heading">{copy.site}</h2>
         <ul>
           {
             navigationLinks.map((link) => (
@@ -48,7 +66,7 @@ const year = new Date().getFullYear();
       </nav>
 
       <nav class="footer__col" aria-labelledby="footer-elsewhere">
-        <h2 id="footer-elsewhere" class="footer__heading">Elsewhere</h2>
+        <h2 id="footer-elsewhere" class="footer__heading">{copy.elsewhere}</h2>
         <ul>
           {
             socialLinks.map((link) => (
@@ -66,7 +84,7 @@ const year = new Date().getFullYear();
 
     <div class="footer__bottom">
       <p>© {year} {siteConfig.displayName} · {siteConfig.location}</p>
-      <a class="footer__top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+      <a class="footer__top" href="#top">{copy.top} <span aria-hidden="true">↑</span></a>
     </div>
   </div>
 </footer>
@@ -97,16 +115,17 @@ const year = new Date().getFullYear();
     .querySelectorAll<HTMLButtonElement>("[data-copy-email]")
     .forEach((button) => {
       const status = button.parentElement?.querySelector("[data-copy-status]");
+      const label = button.textContent?.trim() ?? "";
       let reset = 0;
       button.addEventListener("click", async () => {
         // If both ways fail, the address is still a mailto link.
         if (!(await copy(button.dataset.copyEmail ?? ""))) return;
-        button.textContent = "Copied ✓";
+        button.textContent = button.dataset.copiedText ?? "Copied ✓";
         button.dataset.copied = "";
-        if (status) status.textContent = "Email address copied";
+        if (status) status.textContent = button.dataset.copiedStatus ?? "";
         window.clearTimeout(reset);
         reset = window.setTimeout(() => {
-          button.textContent = "Copy";
+          button.textContent = label;
           delete button.dataset.copied;
           if (status) status.textContent = "";
         }, 2000);
@@ -115,6 +134,29 @@ const year = new Date().getFullYear();
 </script>
 
 <style>
+  .footer__cta {
+    max-width: 24ch;
+    padding-bottom: clamp(40px, 6vw, 64px);
+    margin-bottom: clamp(40px, 6vw, 56px);
+    border-bottom: 1px solid hsl(var(--border));
+    text-wrap: balance;
+  }
+
+  .footer__cta a {
+    display: inline-block;
+    transition: transform 300ms var(--ease);
+  }
+
+  .footer__cta a:hover {
+    transform: translateX(4px);
+  }
+
+  .footer__cta a:hover em {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.12em;
+  }
+
   .footer {
     margin-top: auto;
     padding-block: clamp(48px, 7vw, 72px) 28px;

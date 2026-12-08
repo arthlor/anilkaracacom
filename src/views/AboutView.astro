@@ -1,0 +1,287 @@
+---
+import { Image } from "astro:assets";
+
+import JsonLd from "../components/JsonLd.astro";
+import MainLayout from "../layouts/MainLayout.astro";
+import {
+  educationEntries,
+  educationEntriesTr,
+  experienceEntries,
+  experienceEntriesTr,
+} from "../data/portfolio";
+import { buildPersonSchema, toJpg } from "../lib/seo";
+import { siteConfig, socialLinks } from "../lib/site";
+import portrait from "../assets/images/anilkaraca-avatar.webp";
+import photo from "../assets/images/anilkaraca.webp";
+import { path, t, type Lang } from "../i18n/ui";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const ui = t(lang).about;
+const experience = lang === "tr" ? experienceEntriesTr : experienceEntries;
+const education = lang === "tr" ? educationEntriesTr : educationEntries;
+
+const profile = {
+  "@type": "ProfilePage",
+  mainEntity: buildPersonSchema(await toJpg(portrait, 512)),
+};
+---
+
+<MainLayout title={ui.title} description={ui.description} lang={lang}>
+  <JsonLd schema={profile} />
+  <header class="page-head container about-head space-hero theme-dark">
+    <div>
+      <p class="kicker">{ui.kicker}</p>
+      <h1 class="t-display">{ui.before}<em>{ui.em}</em>{ui.after}</h1>
+      <p class="about-bio">{ui.bio}</p>
+      <p class="about-actions">
+        <a class="button" href="#contact">{ui.contactButton}</a>
+        <a class="button button--quiet" href={path("articles", lang)}>
+          {ui.workButton}
+        </a>
+      </p>
+    </div>
+    <figure class="about-photo">
+      <Image
+        src={photo}
+        alt={ui.photoAlt}
+        widths={[360, 720]}
+        sizes="(min-width: 900px) 340px, 60vw"
+        loading="eager"
+      />
+    </figure>
+  </header>
+
+  <section class="container block" aria-labelledby="experience-title">
+    <h2 id="experience-title" class="kicker block__title">{ui.experience}</h2>
+    <ol class="rows" role="list">
+      {
+        experience.map((entry) => (
+          <li class="rows__item">
+            <p class="t-meta rows__period">{entry.period}</p>
+            <div>
+              <h3 class="rows__heading">{entry.role}</h3>
+              <p class="rows__sub">{entry.organization}</p>
+              <p class="rows__text">{entry.summary}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="container block" aria-labelledby="education-title">
+    <h2 id="education-title" class="kicker block__title">{ui.education}</h2>
+    <ol class="rows" role="list">
+      {
+        education.map((entry) => (
+          <li class="rows__item">
+            <p class="t-meta rows__period">{entry.period}</p>
+            <div>
+              <h3 class="rows__heading">{entry.degree}</h3>
+              <p class="rows__sub">{entry.institution}</p>
+              {entry.note && <p class="rows__text">{entry.note}</p>}
+              {entry.thesis && (
+                <p class="rows__text">
+                  {ui.thesis}{" "}
+                  <a
+                    lang="en"
+                    class="rows__link"
+                    href={entry.thesis.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {entry.thesis.title}
+                  </a>
+                </p>
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section id="contact" class="container block block--last" aria-labelledby="contact-title">
+    <h2 id="contact-title" class="kicker block__title">{ui.contact}</h2>
+    <div class="contact">
+      <a
+        class="contact__email"
+        href={`mailto:${siteConfig.contactEmail}`}
+        data-track-event="contact_click"
+        data-track-label="About Email">{siteConfig.contactEmail}</a
+      >
+      <ul class="contact__links" role="list">
+        {
+          socialLinks.map((link) => (
+            <li>
+              <a
+                class="more"
+                data-external
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+</MainLayout>
+
+<style>
+  .about-bio {
+    max-width: 38rem;
+    margin-top: 20px;
+    font-size: clamp(1.1875rem, 2vw, 1.5rem);
+    line-height: 1.38;
+    letter-spacing: -0.015em;
+    color: hsl(var(--foreground) / 0.72);
+    text-wrap: pretty;
+  }
+
+  .block {
+    padding-bottom: clamp(48px, 7vw, 80px);
+  }
+
+  .block--last {
+    padding-bottom: clamp(80px, 10vw, 128px);
+  }
+
+  .about-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-items: end;
+    gap: clamp(32px, 6vw, 80px);
+  }
+
+  .about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  /* The photo is shot on black, so it sits in a dark frame in both themes. */
+  .about-photo {
+    overflow: hidden;
+    border-radius: 24px;
+    background: #000;
+    transform: rotate(1.5deg);
+    box-shadow: 0 30px 60px -30px hsl(0 0% 0% / 0.5);
+  }
+
+  .about-photo img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    object-position: 52% 30%;
+  }
+
+  .block__title {
+    margin-bottom: 0;
+    padding-bottom: 14px;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .block__title::after {
+    display: none;
+  }
+
+  @media (max-width: 899px) {
+    .about-head {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .about-photo {
+      max-width: 260px;
+      grid-row: 1;
+    }
+  }
+
+  .rows__item {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 4px 24px;
+    padding-block: 24px;
+  }
+
+  .rows__item + .rows__item {
+    border-top: 1px solid hsl(var(--border));
+  }
+
+  .rows__period {
+    padding-top: 5px;
+  }
+
+  .rows__heading {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .rows__link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: hsl(var(--foreground) / 0.25);
+    text-underline-offset: 0.2em;
+  }
+
+  .rows__link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .rows__sub {
+    margin-top: 2px;
+    color: hsl(var(--foreground) / 0.72);
+  }
+
+  .rows__text {
+    max-width: 40rem;
+    margin-top: 8px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+
+  .contact {
+    padding-top: 28px;
+  }
+
+  .contact__email {
+    font-size: clamp(1.5rem, 3.6vw, 2.5rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+
+  .contact__email:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+  }
+
+  .contact__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin-top: 28px;
+  }
+
+  @media (max-width: 599px) {
+    .rows__item {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rows__period {
+      padding-top: 0;
+    }
+  }
+</style>

@@ -144,9 +144,9 @@ function TurkeyMotorcycleMap() {
         </div>
       }
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <span>Kaynak: TÜİK motorlu kara taşıtları, Haziran 2026</span>
-          <span className="font-mono">81 il</span>
+          <span className="ml-auto whitespace-nowrap font-mono">81 il</span>
         </div>
       }
     >
@@ -166,16 +166,33 @@ function TurkeyMotorcycleMap() {
               // A foreground tint stays visible on the card in both themes;
               // the muted token was nearly the card colour in dark mode.
               fill={isSurpassed ? MOTO : "hsl(var(--foreground) / 0.12)"}
-              stroke={isActive ? "hsl(var(--foreground))" : "hsl(var(--card))"}
-              strokeWidth={isActive ? 1.75 : 1}
+              stroke="hsl(var(--card))"
+              strokeWidth={1}
               vectorEffect="non-scaling-stroke"
               className="cursor-pointer transition-[fill-opacity] hover:fill-opacity-80"
+              data-active={isActive || undefined}
               onMouseEnter={() => setHoveredId(province.id)}
               onMouseLeave={() => setHoveredId(null)}
               onClick={() => setSelectedId(province.id)}
             />
           );
         })}
+        {/* The active outline is drawn last, so neighbouring provinces
+            painted later cannot cover part of it. */}
+        {paths
+          .filter((province) => province.key === activeKey)
+          .map((province) => (
+            <path
+              key={`outline-${province.id}`}
+              d={province.d}
+              fill="none"
+              stroke="hsl(var(--foreground))"
+              strokeWidth={1.75}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              pointerEvents="none"
+            />
+          ))}
       </svg>
 
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">

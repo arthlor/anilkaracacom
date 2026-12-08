@@ -1,7 +1,9 @@
 ---
+import Aurora from "../components/Aurora.astro";
 import BaseLayout from "./BaseLayout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { path, t, toLang, translatePath } from "../i18n/ui";
 
 interface Props {
   title: string;
@@ -12,6 +14,8 @@ interface Props {
   noindex?: boolean | undefined;
   article?: boolean | undefined;
   lang?: string | undefined;
+  /** Interface language when it differs from the content's. */
+  uiLang?: string | undefined;
   articlePublishedTime?: string | undefined;
   articleModifiedTime?: string | undefined;
   articleAuthor?: string | undefined;
@@ -27,11 +31,26 @@ const {
   noindex,
   article = false,
   lang = "en",
+  uiLang,
   articlePublishedTime,
   articleModifiedTime,
   articleAuthor,
   articleSection,
 } = Astro.props;
+
+// The interface follows the content: Turkish pages and Turkish articles get
+// Turkish navigation. Pages with a twin in the other language link to it;
+// any other page links to the other language's home page.
+const ui = toLang(uiLang ?? lang);
+const other = ui === "tr" ? "en" : "tr";
+const twin = translatePath(Astro.url.pathname, other);
+const altHref = twin ?? path("home", other);
+// Match the twin's trailing slash to this URL's, so both point at canonical URLs.
+const slashed = (href: string) =>
+  Astro.url.pathname.endsWith("/") && !href.endsWith("/") ? `${href}/` : href;
+const alternates = twin
+  ? { [ui]: Astro.url.pathname, [other]: slashed(twin) }
+  : undefined;
 ---
 
 <BaseLayout
@@ -47,19 +66,23 @@ const {
   articleModifiedTime={articleModifiedTime}
   articleAuthor={articleAuthor}
   articleSection={articleSection}
+  alternates={alternates}
 >
-  <a class="skip-link" href="#main-content">Skip to content</a>
+  <a class="skip-link" href="#main-content">{t(ui).skip}</a>
+  <Aurora />
   <div class="shell">
-    <Header />
+    <Header lang={ui} altHref={altHref} />
     <main id="main-content" class="shell__main">
       <slot />
     </main>
-    <Footer />
+    <Footer lang={ui} />
   </div>
 </BaseLayout>
 
 <style>
   .shell {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     min-height: 100vh;

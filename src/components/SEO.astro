@@ -16,6 +16,8 @@ interface Props {
   articleModifiedTime?: string | undefined;
   articleAuthor?: string | undefined;
   articleSection?: string | undefined;
+  /** Paths of this page by language, for hreflang links. */
+  alternates?: Record<string, string> | undefined;
 }
 
 const {
@@ -31,6 +33,7 @@ const {
   articleModifiedTime,
   articleAuthor = siteConfig.displayName,
   articleSection,
+  alternates,
 } = Astro.props;
 
 const site = Astro.site || siteConfig.url;
@@ -45,14 +48,25 @@ const isOwnImage = image === DEFAULT_OG_IMAGE || image.includes("/_astro/");
 <title>{fullTitle}</title>
 <meta name="description" content={description} />
 <meta name="author" content={siteConfig.displayName} />
-<link rel="canonical" href={canonicalURL} />
+{!noindex && <link rel="canonical" href={canonicalURL} />}
+{
+  alternates &&
+    Object.entries(alternates).map(([hreflang, href]) => (
+      <link rel="alternate" hreflang={hreflang} href={new URL(href, site)} />
+    ))
+}
+{
+  alternates?.en && (
+    <link rel="alternate" hreflang="x-default" href={new URL(alternates.en, site)} />
+  )
+}
 <link
   rel="alternate"
   type="application/rss+xml"
   title={`${siteConfig.displayName} — Articles`}
   href={new URL("/rss.xml", site)}
 />
-<link rel="author" href="/about" />
+<link rel="author" href={lang === "tr" ? "/tr/hakkimda/" : "/about/"} />
 <meta
   name="robots"
   content={noindex

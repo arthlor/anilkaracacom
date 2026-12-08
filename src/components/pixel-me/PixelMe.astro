@@ -7,13 +7,16 @@ import {
   sortEntriesByDateDesc,
 } from "@/lib/content";
 import { socialLinks } from "@/lib/site";
-import { STAGE_H, STAGE_W, scenes, type CaptionLink } from "./scenes";
+import { path, t, type Lang } from "@/i18n/ui";
+import { STAGE_H, STAGE_W, linesTr, scenes, type CaptionLink } from "./scenes";
 
 interface Props {
   class?: string | undefined;
+  lang?: Lang;
 }
 
-const { class: className } = Astro.props;
+const { class: className, lang = "en" } = Astro.props;
+const copy = t(lang).pixel;
 const first = scenes[0]!;
 
 const [articles, projects] = await Promise.all([
@@ -26,13 +29,14 @@ const github = socialLinks.find((link) => link.label === "GitHub");
 
 // Captions that joke about real work link to it.
 const links: Partial<Record<CaptionLink, string>> = {
-  articles: "/articles",
-  projects: "/projects",
+  articles: path("articles", lang),
+  projects: path("projects", lang),
   ...(latest && { article: getArticleHref(latest) }),
   ...(nevaland && { nevaland: nevaland.data.url }),
   ...(github && { github: github.href }),
 };
-const [firstBeat, , firstLink] = first.lines[0]!;
+const firstLines = lang === "tr" ? (linesTr[first.id] ?? first.lines) : first.lines;
+const [firstBeat, , firstLink] = firstLines[0]!;
 const firstHref = firstLink && links[firstLink];
 ---
 
@@ -40,16 +44,17 @@ const firstHref = firstLink && links[firstLink];
   class:list={["pixel-me", className]}
   data-pixel-me
   data-links={JSON.stringify(links)}
+  data-lang={lang}
 >
   <button
     type="button"
     class="pixel-me__stage"
-    aria-label="Pixel-art Anıl. Click to see what he gets up to next"
+    aria-label={copy.stage}
   >
     <canvas width={STAGE_W} height={STAGE_H}></canvas>
   </button>
   <figcaption class="pixel-me__status">
-    <span class="pixel-me__prefix">Me in a nutshell:</span>
+    <span class="pixel-me__prefix">{copy.prefix}</span>
     <span class="pixel-me__dot" aria-hidden="true"></span>
     <a class="pixel-me__label" href={firstHref} data-pixel-me-label>{firstBeat}</a>
   </figcaption>
@@ -211,7 +216,7 @@ const firstHref = firstLink && links[firstLink];
 
 <script>
   import { PALETTE_KEYS, type Key } from "./sprites";
-  import { STAGE_H, STAGE_W, scenes } from "./scenes";
+  import { STAGE_H, STAGE_W, linesTr, scenes } from "./scenes";
 
   const TOKENS: Record<Key, string> = {
     H: "--pm-hair",
@@ -285,7 +290,9 @@ const firstHref = firstLink && links[firstLink];
 
     const caption = () => {
       const scene = scenes[index]!;
-      const [beat, payoff, link] = scene.lines[visit % scene.lines.length]!;
+      const lines =
+        root.dataset.lang === "tr" ? (linesTr[scene.id] ?? scene.lines) : scene.lines;
+      const [beat, payoff, link] = lines[visit % lines.length]!;
       const landed = scene.payoffAt !== undefined && tick >= scene.payoffAt;
       return {
         text: landed && payoff ? payoff : beat,

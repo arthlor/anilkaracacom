@@ -1,5 +1,7 @@
 import type { CollectionEntry } from "astro:content";
 
+import { t, type Lang } from "../i18n/ui";
+
 export type ArticleEntry = CollectionEntry<"articles">;
 export type ProjectEntry = CollectionEntry<"projects">;
 
@@ -7,10 +9,6 @@ type PublicEntryData = {
   published?: boolean | undefined;
   draft?: boolean | undefined;
 };
-
-export function isPublicEntry<T extends { data: PublicEntryData }>(entry: T) {
-  return isPublicEntryData(entry.data);
-}
 
 export function isPublicEntryData(data: PublicEntryData) {
   return data.published === true && data.draft !== true;
@@ -65,7 +63,7 @@ export function isExternalArticle(entry: ArticleEntry) {
 }
 
 export function getArticleHref(entry: ArticleEntry) {
-  return entry.data.externalUrl ?? `/articles/${entry.id}`;
+  return entry.data.externalUrl ?? `/articles/${entry.id}/`;
 }
 
 export function formatEntryDate(
@@ -80,22 +78,40 @@ export function formatEntryDate(
   });
 }
 
-export function getLanguageLabel(language: "en" | "tr") {
-  return language === "tr" ? "Türkçe" : "English";
+export function getLanguageLabel(language: "en" | "tr", ui: Lang = "en") {
+  return t(ui).languageName[language];
 }
 
-const projectKinds = {
-  app: { platform: "iOS app", action: "App Store" },
-  extension: { platform: "Chrome extension", action: "Chrome Web Store" },
-  game: { platform: "Game", action: "Website" },
-  film: { platform: "Documentary", action: "YouTube" },
-} as const;
-
 /** Platform line ("Game · In development") and the label for the outbound link. */
-export function getProjectMeta(entry: ProjectEntry) {
-  const kind = projectKinds[entry.data.kind];
+export function getProjectMeta(entry: ProjectEntry, lang: Lang = "en") {
+  const kind = t(lang).kinds[entry.data.kind];
+  const status =
+    lang === "tr" ? (entry.data.statusTr ?? entry.data.status) : entry.data.status;
   return {
-    platform: [kind.platform, entry.data.status].filter(Boolean).join(" · "),
+    platform: [kind.platform, status].filter(Boolean).join(" · "),
     action: kind.action,
   };
+}
+
+/** A project's text in a language, falling back to English. */
+export function getProjectText(entry: ProjectEntry, lang: Lang = "en") {
+  const { data } = entry;
+  const tr = lang === "tr";
+  return {
+    description: (tr && data.descriptionTr) || data.description,
+    eyebrow: (tr && data.eyebrowTr) || data.eyebrow,
+    postcards: (data.postcards ?? []).map((card) => ({
+      src: card.src,
+      label: (tr && card.labelTr) || card.label,
+    })),
+  };
+}
+
+/** The featured number of a story in a language, falling back to English. */
+export function getKeyFigure(entry: ArticleEntry, lang: Lang = "en") {
+  const figure = entry.data.keyFigure;
+  if (!figure) return undefined;
+  return lang === "tr"
+    ? { value: figure.valueTr ?? figure.value, label: figure.labelTr ?? figure.label }
+    : { value: figure.value, label: figure.label };
 }

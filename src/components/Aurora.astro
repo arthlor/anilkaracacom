@@ -1,0 +1,1178 @@
+---
+/*
+ * The night sky at the top of every page, in both themes.
+ *
+ * The sky covers the header and the page's opening block (marked
+ * .space-hero), then fades into the page: into ink in the dark theme,
+ * through a soft twilight into paper in the light theme.
+ *
+ * It is drawn with WebGL in two passes, so each frame stays cheap:
+ * - The nebula is expensive to compute but changes slowly. It is rendered
+ *   into small keyframe textures, a few slices per frame, ahead of when it
+ *   is needed. Each frame blends the two nearest keyframes.
+ * - The sky pass runs every frame at screen resolution. It blends the
+ *   keyframes, lets the pointer stir the gas, draws sharp stars (dimmed
+ *   where dust lies in front of them), and fades the sky into the page.
+ *   The fade mixes colours in OKLab, so no grey band appears on the way.
+ * - A small tiled noise texture, rendered once, gives the gas structure
+ *   finer than the keyframes can hold.
+ * - Light adds up in linear space and rolls off with a filmic curve, the
+ *   way the layers of an astronomy image combine.
+ */
+---
+
+<div class="aurora" aria-hidden="true" data-aurora>
+  <div class="aurora__fallback"></div>
+  <canvas class="aurora__canvas"></canvas>
+  <span class="aurora__meteor"></span>
+</div>
+
+<style>
+  /* The sky's palette is the same in both themes; only the page below differs. */
+  .aurora {
+    --g-space: #03040a;
+    --g-haze: #1a2370;
+    --g-violet: #5b2fd0;
+    --g-hydrogen: #ff3366;
+    --g-oxygen: #22d3c5;
+    --g-reflect: #3b6cff;
+    --g-rim: #ffa25e;
+    /* Where the sky starts to fade into the page; set by the script. */
+    --fade-start: 70%;
+
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 0;
+    height: clamp(560px, 80vh, 820px);
+    overflow: hidden;
+    pointer-events: none;
+    contain: layout paint;
+  }
+
+  .aurora__canvas,
+  .aurora__fallback {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .aurora__canvas {
+    opacity: 0;
+    transition: opacity 1200ms ease;
+  }
+
+  .aurora[data-gl] .aurora__canvas {
+    opacity: 1;
+  }
+
+  /* Without WebGL, and while the sky first appears: a plain night gradient. */
+  .aurora__fallback {
+    background:
+      radial-gradient(55% 50% at 76% 14%, rgb(255 51 102 / 0.2), transparent 70%),
+      radial-gradient(50% 45% at 22% 30%, rgb(91 47 208 / 0.24), transparent 70%),
+      linear-gradient(
+        to bottom,
+        var(--g-space) var(--fade-start),
+        hsl(var(--background)) 100%
+      );
+  }
+
+  .aurora[data-gl] .aurora__fallback {
+    visibility: hidden;
+    transition: visibility 0s 1200ms;
+  }
+
+  /* A shooting star: a thin streak with a bright head. */
+  .aurora__meteor {
+    position: absolute;
+    top: var(--meteor-y, 12%);
+    left: var(--meteor-x, 60%);
+    width: 150px;
+    height: 1.5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.95));
+    box-shadow: 0 0 6px rgb(200 220 255 / 0.5);
+    opacity: 0;
+    transform: rotate(var(--meteor-angle, 155deg));
+    transform-origin: right center;
+  }
+
+  .aurora__meteor[data-fly] {
+    animation: aurora-meteor 1100ms cubic-bezier(0.3, 0.1, 0.2, 1) forwards;
+  }
+
+  @keyframes aurora-meteor {
+    0% {
+      opacity: 0;
+      translate: 0 0;
+    }
+    12% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      translate: var(--meteor-dx, -320px) var(--meteor-dy, 150px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aurora__meteor {
+      display: none;
+    }
+  }
+
+  @media print {
+    .aurora {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const VERTEX = `
+    attribute vec2 position;
+    varying vec2 vUv;
+    void main() {
+      vUv = position * 0.5 + 0.5;
+      gl_Position = vec4(position, 0.0, 1.0);
+    }
+  `;
+
+  // The nebula, rendered into a keyframe texture. RGB holds the light after
+  // the filmic curve (square-rooted, for precision in the shadows); alpha
+  // holds how much starlight the dust lets through.
+  // Simplex noise by Ashima Arts (MIT).
+  const FIELD = `
+    precision highp float;
+    uniform vec2 uRes;       // keyframe size, in texels
+    uniform vec2 uSize;      // sky size, in CSS px
+    uniform float uUnit;     // CSS px per unit of noise
+    uniform float uTime;     // the keyframe's moment, in seconds
+    uniform vec4 uTitle;     // headline centre and half size, CSS px
+    uniform vec2 uHeart;     // the brightest part of the cloud, CSS px
+    uniform vec3 uLamps[3];  // stars inside the cloud: CSS px, strength
+    uniform vec3 uHaze;
+    uniform vec3 uViolet;
+    uniform vec3 uHydrogen;
+    uniform vec3 uOxygen;
+    uniform vec3 uReflect;
+    uniform vec3 uRim;
+
+    vec3 permute(vec3 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
+
+    float snoise(vec2 v) {
+      const vec4 C = vec4(0.211324865405187, 0.366025403784439,
+                          -0.577350269189626, 0.024390243902439);
+      vec2 i = floor(v + dot(v, C.yy));
+      vec2 x0 = v - i + dot(i, C.xx);
+      vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+      vec4 x12 = x0.xyxy + C.xxzz;
+      x12.xy -= i1;
+      i = mod(i, 289.0);
+      vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+      vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
+      m = m * m;
+      m = m * m;
+      vec3 x = 2.0 * fract(p * C.www) - 1.0;
+      vec3 h = abs(x) - 0.5;
+      vec3 ox = floor(x + 0.5);
+      vec3 a0 = x - ox;
+      m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+      vec3 g;
+      g.x = a0.x * x0.x + h.x * x0.y;
+      g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+      return 130.0 * dot(m, g);
+    }
+
+    const mat2 ROT = mat2(0.8, -0.6, 0.6, 0.8);
+
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 5; i++) {
+        v += a * snoise(p);
+        p = ROT * p * 2.03 + vec2(3.1, 1.7);
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    // Three octaves are enough for the largest, softest shapes.
+    float fbm3(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 3; i++) {
+        v += a * snoise(p);
+        p = ROT * p * 2.03 + vec2(3.1, 1.7);
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    // Ridged noise, each octave weighted by the last: thin, branching threads.
+    float ridged(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      float prev = 1.0;
+      for (int i = 0; i < 3; i++) {
+        float n = 1.0 - abs(snoise(p));
+        n = n * n * n;
+        v += a * n * prev;
+        prev = n;
+        p = ROT * p * 2.11 + vec2(1.3, 4.7);
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    float t;
+
+    // A gentle, slow warp shared by every layer, so the shapes agree.
+    vec2 warp(vec2 p) {
+      return vec2(fbm3(p * 0.45 + vec2(0.0, t)), fbm3(p * 0.45 + vec2(5.2, 1.3) - t));
+    }
+
+    // Gas density, 0 to 1, from a noise value.
+    float shape(float n) {
+      return smoothstep(-0.25, 0.55, n);
+    }
+
+    // Close to the cluster, its stars have blown the gas away.
+    float cavity(vec2 p, vec2 heart) {
+      return smoothstep(0.06, 0.3, distance(p, heart));
+    }
+
+    // The same clouds with less detail, to trace starlight through.
+    float coarse(vec2 p, vec2 heart) {
+      return shape(fbm3(p * 0.9 + warp(p) * 0.6 + vec2(1.7, 9.2))) * cavity(p, heart);
+    }
+
+    void main() {
+      vec2 css = vec2(gl_FragCoord.x / uRes.x * uSize.x, (1.0 - gl_FragCoord.y / uRes.y) * uSize.y);
+      float k = 1.1 / uUnit;
+      vec2 p = css * k;
+      t = uTime * 0.008;
+
+      // The gas: soft, billowing clouds, with wide gaps of open space.
+      vec2 q = warp(p);
+      float n = fbm(p * 0.9 + q * 0.6 + vec2(1.7, 9.2));
+      float spread = smoothstep(-0.6, 0.4, fbm3(p * 0.3 + q * 0.3 + vec2(3.0, 8.0)));
+      float d = shape(n) * (0.35 + 0.65 * spread);
+
+      // A star cluster just beyond the right edge lights the gas. Its light
+      // rakes across the sky, and the cluster itself stays out of view.
+      vec2 hp = uHeart * k;
+      vec2 toHeart = hp - p;
+      float dist = length(toHeart);
+      vec2 dir = toHeart / max(dist, 0.0001);
+      d *= smoothstep(0.06, 0.3, dist + 0.1 * fbm3(p * 2.0 + q));
+
+      // Starlight that reaches this point: trace toward the cluster and let
+      // the gas on the way absorb it. Clumps cast shadows away from it.
+      float reach = min(dist, 0.9);
+      float depth = 0.0;
+      for (int i = 0; i < 6; i++) {
+        depth += coarse(p + dir * reach * (float(i) + 0.5) / 6.0, hp);
+      }
+      depth *= reach / 6.0;
+      float flux = 1.0 / (1.0 + dist * dist * 1.6);
+      float lit = exp(-depth * 3.8) * flux;
+
+      // Edges that face the cluster catch the most light.
+      float ahead = coarse(p + dir * 0.04, hp);
+      float rim = clamp((d - ahead) * 3.0, 0.0, 1.0);
+      float edge = d * (1.0 - d) * 4.0;
+      float threads = ridged(p * 2.6 + q * 0.8 - t);
+      float haze = fbm3(p * 0.4 + vec2(t * 0.3, 0.0)) * 0.5 + 0.5;
+
+      // Dust in front of the gas: dark lanes that wind across it in places,
+      // and thin wisps everywhere.
+      float lanes = smoothstep(0.22, 0.8, ridged(p * 1.1 + q * 1.8 + vec2(4.0, 6.0)))
+                  * smoothstep(0.0, 0.45, fbm3(p * 0.55 + q * 0.5 + vec2(7.3, 2.1)));
+      float wisps = smoothstep(0.56, 0.8, fbm3(p * 2.4 + q * 1.2 + vec2(11.0, 2.0)) * 0.5 + 0.5);
+      float dust = lanes * 1.3 + wisps * 0.6;
+
+      // Faint distant glow, dimmed wherever gas or dust lies in front of it.
+      float absorb = exp(-d * 2.2 - dust * 1.3);
+      vec3 light = (uHaze * (0.25 + 0.75 * haze) * 0.06 + uViolet * smoothstep(0.4, 0.9, haze) * 0.04) * absorb;
+      // Scattered light, so even gas in shadow keeps some form.
+      light += uViolet * d * 0.015;
+
+      // Thin gas in the open light near the cluster glows teal with oxygen:
+      // a skin beside the rose clouds. Where it glows, hydrogen steps back,
+      // so the two colours sit side by side and never mix to grey. It stays
+      // clear of the header.
+      float thin = smoothstep(-0.75, -0.05, n) * (1.0 - smoothstep(0.1, 0.45, d));
+      float ion = thin * smoothstep(0.18, 0.55, lit) * flux * smoothstep(60.0, 220.0, css.y);
+      float rose = 1.0 - 0.85 * smoothstep(0.04, 0.3, ion);
+      light += mix(uOxygen, uReflect, 0.12) * ion * 0.55;
+
+      // Hydrogen glows where starlight reaches it, brightest on the lit edges.
+      // Far from the cluster, faint gas reads violet; closer in, rose. A broad
+      // halo around the lit gas makes it read as light, not smoke.
+      vec3 glowHue = mix(uViolet * 0.7 + uHydrogen * 0.2, uHydrogen, smoothstep(0.02, 0.22, lit));
+      light += glowHue * (d * lit * 1.5 + ahead * flux * 0.1) * rose;
+      light += mix(uHydrogen, uRim, 0.3) * rim * lit * 1.3 * rose;
+      light += uHydrogen * threads * (edge * 0.6 + 0.2 * d) * lit * 0.55 * rose;
+      // Blue light scattered by the dust around stars inside the cloud.
+      for (int i = 0; i < 3; i++) {
+        vec2 ld = (css - uLamps[i].xy) / uUnit;
+        light += uReflect * exp(-dot(ld, ld) * 14.0) * uLamps[i].z * (0.3 + 0.7 * d) * 0.3;
+      }
+      light *= exp(-dust * (0.8 + 0.8 * d));
+
+      // The headline sits in a calmer patch, wrapped in a cool glow.
+      vec2 td = (css - uTitle.xy) / max(uTitle.zw, vec2(1.0));
+      float behind = exp(-dot(td, td) * 0.8);
+      vec2 ad = (css - uTitle.xy) / (uTitle.zw * 1.6 + 90.0);
+      float around = exp(-dot(ad, ad) * 1.2);
+      light *= 1.0 - 0.38 * behind;
+      light += (uViolet * 0.55 + uReflect * 0.45) * around * (0.35 + 0.65 * haze) * 0.08;
+
+      // Stars crowd together in a broad band and thin out elsewhere.
+      float band = 0.5 + 0.5 * smoothstep(-0.35, 0.45, fbm3(p * 0.5 + vec2(9.0, 4.0)));
+
+      // Filmic roll-off on the brightest channel, so bright gas keeps its
+      // colour; a little of a per-channel curve lets the hottest parts pale.
+      float peak = max(max(light.r, light.g), light.b);
+      vec3 mapped = mix(light * ((1.0 - exp(-peak)) / max(peak, 0.0001)), 1.0 - exp(-light), 0.2);
+      float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      gl_FragColor = vec4(sqrt(mapped) + dither / 255.0, absorb * band);
+    }
+  `;
+
+  /** Size of the fine-detail texture, in texels. It tiles, so it is small. */
+  const DETAIL_SIZE = 256;
+
+  // Fine structure for the sky pass, finer than the keyframes can hold.
+  // Rendered once. It tiles, because the lattice of each octave wraps.
+  // R: soft, billowy noise. G: thin, branching strands.
+  const DETAIL = `
+    precision highp float;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+
+    vec2 grad(vec2 i, float period, float seed) {
+      float a = hash(mod(i, period) + seed) * 6.2831853;
+      return vec2(cos(a), sin(a));
+    }
+
+    // Gradient noise on a lattice that repeats every period cells.
+    float noise(vec2 p, float period, float seed) {
+      vec2 i = floor(p);
+      vec2 f = p - i;
+      vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+      float a = dot(grad(i, period, seed), f);
+      float b = dot(grad(i + vec2(1.0, 0.0), period, seed), f - vec2(1.0, 0.0));
+      float c = dot(grad(i + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
+      float e = dot(grad(i + vec2(1.0, 1.0), period, seed), f - vec2(1.0, 1.0));
+      return mix(mix(a, b, u.x), mix(c, e, u.x), u.y);
+    }
+
+    void main() {
+      vec2 uv = gl_FragCoord.xy / ${DETAIL_SIZE}.0;
+      float soft = 0.0;
+      float strands = 0.0;
+      float amp = 0.5;
+      float prev = 1.0;
+      for (int i = 0; i < 5; i++) {
+        float period = 4.0 * pow(2.0, float(i));
+        float o = float(i);
+        soft += amp * noise(uv * period, period, o * 7.31);
+        float r = 1.0 - abs(noise(uv * period, period, 40.0 + o * 5.17) * 1.6);
+        r = clamp(r, 0.0, 1.0);
+        r *= r;
+        strands += amp * r * prev;
+        prev = r;
+        amp *= 0.5;
+      }
+      gl_FragColor = vec4(soft * 0.75 + 0.5, strands, 0.0, 1.0);
+    }
+  `;
+
+  // The sky, every frame, at screen resolution.
+  const SKY = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uA;
+    uniform sampler2D uB;
+    uniform sampler2D uDetail; // fine structure, tiled
+    uniform float uMix;        // from keyframe A to keyframe B
+    uniform vec2 uSize;        // CSS px
+    uniform float uPx;         // device px per CSS px
+    uniform float uUnit;
+    uniform float uTime;
+    uniform vec2 uMouse;       // CSS px
+    uniform float uMouseOn;
+    uniform vec2 uParallax;    // CSS px, for the nearest layer
+    uniform vec3 uSpace;       // linear
+    uniform vec3 uBg;          // the page, linear
+    uniform float uDark;
+    uniform float uFadeStart;  // CSS px from the top
+    uniform vec3 uGlow;        // linear
+    uniform vec4 uStars[12];   // bright stars: CSS px, brightness, depth
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    vec2 hash22(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.xx + p3.yz) * p3.zy);
+    }
+
+    // A layer of stars: at most one per cell, most cells empty, most stars faint.
+    vec3 starLayer(vec2 css, float cell, float chance, float gain, float twinkle, float seed) {
+      vec2 g = css / cell;
+      vec2 id = floor(g) + seed;
+      float h = hash12(id);
+      if (h > chance) return vec3(0.0);
+      float k = h / chance;
+      float m = hash12(id + 17.0);
+      vec2 d = (fract(g) - (0.2 + 0.6 * hash22(id))) * cell * uPx;
+      float sigma = 0.5 + 0.55 * m;
+      float shape = exp(-dot(d, d) / (2.0 * sigma * sigma));
+      float b = gain * (0.18 + 0.82 * m * m * m);
+      float tw = 1.0 - twinkle * step(0.72, k) * (0.5 + 0.5 * sin(uTime * (0.6 + k) + m * 40.0));
+      vec3 tint = mix(vec3(1.0), mix(vec3(1.0, 0.8, 0.62), vec3(0.7, 0.82, 1.0), fract(m * 13.0 + k)), 0.55);
+      return tint * b * shape * tw;
+    }
+
+    // The few bright stars: a sharp core, a soft halo and faint spikes.
+    vec3 brightStars(vec2 css) {
+      vec3 sum = vec3(0.0);
+      float reach = 34.0 * uPx;
+      for (int i = 0; i < 12; i++) {
+        vec4 s = uStars[i];
+        vec2 d = (css - (s.xy - uParallax * s.w)) * uPx;
+        float r2 = dot(d, d);
+        if (s.z > 0.0 && r2 < reach * reach) {
+          float r = sqrt(r2);
+          float edge = 1.0 - r2 / (reach * reach);
+          edge *= edge;
+          float core = exp(-r2 / 2.2);
+          float halo = exp(-r / (2.5 * uPx)) * 0.28 + exp(-r / (9.0 * uPx)) * 0.05;
+          vec2 a = abs(d);
+          float spikes = exp(-a.y * 1.6) * exp(-a.x / (11.0 * uPx))
+                       + exp(-a.x * 1.6) * exp(-a.y / (11.0 * uPx));
+          vec3 tint = mix(vec3(1.0, 0.9, 0.8), vec3(0.8, 0.9, 1.0), fract(float(i) * 0.618));
+          sum += tint * s.z * (core + (halo + spikes * 0.22 * smoothstep(0.9, 1.8, s.z)) * edge);
+        }
+      }
+      return sum;
+    }
+
+    vec3 toOklab(vec3 c) {
+      float l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
+      float m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b;
+      float s = 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b;
+      l = pow(max(l, 0.0), 1.0 / 3.0);
+      m = pow(max(m, 0.0), 1.0 / 3.0);
+      s = pow(max(s, 0.0), 1.0 / 3.0);
+      return vec3(
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+      );
+    }
+
+    vec3 fromOklab(vec3 c) {
+      float l = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z;
+      float m = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z;
+      float s = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z;
+      l = l * l * l;
+      m = m * m * m;
+      s = s * s * s;
+      return vec3(
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+      );
+    }
+
+    void main() {
+      vec2 css = vec2(vUv.x * uSize.x, (1.0 - vUv.y) * uSize.y);
+
+      // The pointer stirs the gas: a slow swirl around it.
+      vec2 d = (css - uMouse) / uUnit;
+      float swirl = uMouseOn * exp(-dot(d, d) * 9.0);
+      float c = cos(swirl * 0.55);
+      float s = sin(swirl * 0.55);
+      vec2 gas = uMouse + mat2(c, s, -s, c) * d * uUnit + uParallax * 0.15;
+      vec2 st = vec2(gas.x / uSize.x, 1.0 - gas.y / uSize.y);
+      vec4 field = mix(texture2D(uA, st), texture2D(uB, st), uMix);
+      vec3 glow = field.rgb * field.rgb;
+      float trans = field.a;
+
+      // Finer structure than the keyframes hold: two layers of the detail
+      // texture, at different scales and angles so the tiling never shows,
+      // each drifting slowly so the gas seems to churn.
+      vec2 dp = gas / 320.0;
+      vec4 fineA = texture2D(uDetail, dp + uTime * vec2(0.0019, 0.0011));
+      vec4 fineB = texture2D(uDetail, mat2(0.8, -0.6, 0.6, 0.8) * dp * 1.7 - uTime * vec2(0.0013, -0.0017));
+      float billow = fineA.r + fineB.r - 1.0;
+      float strands = fineA.g * fineB.g;
+      glow *= max(1.0 + 0.32 * billow + 0.9 * (strands - 0.1), 0.0);
+
+      glow += uGlow * swirl * 0.04;
+      // Deeper space toward the top, which also keeps the header calm.
+      glow *= 1.0 - 0.5 * exp(-css.y / 80.0);
+
+      // Faint stars hide behind dust; the bright ones are in front of it.
+      vec3 sky = uSpace + glow;
+      // A dust of very faint stars, thickest in the band and gone behind gas.
+      sky += starLayer(css + uParallax * 0.15, 5.0, 0.1, 0.12, 0.0, 77.0) * trans * trans;
+      sky += starLayer(css + uParallax * 0.3, 9.0, 0.17, 0.32, 0.0, 3.0) * mix(1.0, trans, 0.9);
+      sky += starLayer(css + uParallax * 0.6, 26.0, 0.32, 0.95, 0.55, 41.0) * mix(1.0, trans, 0.6);
+      sky += brightStars(css);
+
+      // Toward its lower edge the sky fades into the page. The mix runs in
+      // OKLab, and brighter gas lingers a little longer, so the edge follows
+      // the cloud instead of a ruler. In the light theme the fade passes
+      // through twilight colours on its way to paper.
+      float fade = clamp((uSize.y - css.y) / max(uSize.y - uFadeStart, 1.0), 0.0, 1.0);
+      float page = 0.0;
+      if (fade < 1.0) {
+        float lum = dot(glow, vec3(0.2126, 0.7152, 0.0722));
+        float k = clamp(1.0 - fade + (0.05 - lum) * 1.6 * fade * (1.0 - fade), 0.0, 1.0);
+        page = k * k * k * (k * (k * 6.0 - 15.0) + 10.0);
+        vec3 lab = mix(toOklab(sky), toOklab(uBg), page);
+        float mid = 4.0 * page * (1.0 - page);
+        vec2 dawn = mix(vec2(0.07, -0.035), vec2(0.03, 0.04), page);
+        lab.yz += mid * (dawn * (1.0 - uDark) + vec2(0.004, -0.02) * uDark);
+        sky = fromOklab(lab);
+      }
+
+      vec3 colour = pow(clamp(sky, 0.0, 1.0), vec3(1.0 / 2.2));
+      // Fine grain in the night sky; on the page, only a dither against banding.
+      colour += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0 + 0.014 * (1.0 - page));
+      gl_FragColor = vec4(colour, 1.0);
+    }
+  `;
+
+  type Vec3 = [number, number, number];
+  type Key = { tex: WebGLTexture; fb: WebGLFramebuffer; time: number };
+  type Layout = {
+    width: number;
+    height: number;
+    fadeStart: number;
+    unit: number;
+    title: [number, number, number, number];
+    heart: [number, number];
+    lamps: Float32Array;
+    stars: Float32Array;
+  };
+  type Frame = {
+    mouse: [number, number];
+    mouseOn: number;
+    parallax: [number, number];
+    bg: Vec3;
+    dark: number;
+  };
+
+  /** Seconds of animation between two keyframes of the nebula. */
+  const STEP = 0.8;
+  /** Each keyframe is rendered in this many slices, a few per frame. */
+  const SLICES = 10;
+  /** Bright stars the sky pass draws one by one. */
+  const MAX_STARS = 12;
+  /** How far the nearest stars shift with the pointer, in CSS px. */
+  const PARALLAX = 20;
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointer = window.matchMedia("(pointer: fine)").matches;
+  const isDark = () => document.documentElement.classList.contains("dark");
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+
+  // CSS colours to linear light (gamma 2.2: the shader converts back the same way).
+  const toLinear = (value: string): Vec3 => {
+    const v = value.trim();
+    let rgb: number[];
+    if (v.startsWith("#")) {
+      const hex = v.length === 4 ? [...v.slice(1)].map((c) => c + c).join("") : v.slice(1);
+      const n = parseInt(hex, 16);
+      rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    } else {
+      rgb = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+    }
+    return [0, 1, 2].map((i) => Math.pow((rgb[i] ?? 0) / 255, 2.2)) as Vec3;
+  };
+
+  // A small seeded random, so the stars stay in place between visits.
+  const seeded = (seed: number) => () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  /* ---------- Renderer ---------- */
+
+  function createSky(cnv: HTMLCanvasElement, colors: Record<string, Vec3>) {
+    const gl = cnv.getContext("webgl", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: "low-power",
+      premultipliedAlpha: false,
+    });
+    if (!gl) return null;
+
+    const highp = (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision ?? 0) > 0;
+    const compile = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(
+        shader,
+        highp ? source : source.replace("precision highp float;", "precision mediump float;"),
+      );
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
+        console.warn(gl.getShaderInfoLog(shader));
+        return null;
+      }
+      return shader;
+    };
+    const vertex = compile(gl.VERTEX_SHADER, VERTEX);
+    const link = (source: string) => {
+      const fragment = compile(gl.FRAGMENT_SHADER, source);
+      const program = gl.createProgram();
+      if (!vertex || !fragment || !program) return null;
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.bindAttribLocation(program, 0, "position");
+      gl.linkProgram(program);
+      return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+    };
+    const fieldProgram = link(FIELD);
+    const skyProgram = link(SKY);
+    const detailProgram = link(DETAIL);
+    if (!fieldProgram || !skyProgram || !detailProgram) return null;
+
+    // One triangle that covers the whole target.
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    // The fine-detail texture: rendered once, then kept on texture unit 2.
+    const detail = gl.createTexture();
+    const detailFb = gl.createFramebuffer();
+    if (!detail || !detailFb) return null;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, detail);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, DETAIL_SIZE, DETAIL_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, detailFb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, detail, 0);
+    gl.viewport(0, 0, DETAIL_SIZE, DETAIL_SIZE);
+    gl.useProgram(detailProgram);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
+
+    const locate = (program: WebGLProgram, names: string[]) =>
+      Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
+        string,
+        WebGLUniformLocation | null
+      >;
+    const fu = locate(fieldProgram, [
+      "uRes", "uSize", "uUnit", "uTime", "uTitle", "uHeart", "uLamps",
+      "uHaze", "uViolet", "uHydrogen", "uOxygen", "uReflect", "uRim",
+    ]);
+    const su = locate(skyProgram, [
+      "uA", "uB", "uDetail", "uMix", "uSize", "uPx", "uUnit", "uTime", "uMouse", "uMouseOn",
+      "uParallax", "uSpace", "uBg", "uDark", "uFadeStart", "uGlow", "uStars",
+    ]);
+
+    gl.useProgram(fieldProgram);
+    for (const name of ["haze", "violet", "hydrogen", "oxygen", "reflect", "rim"]) {
+      gl.uniform3fv(fu[`u${name[0]!.toUpperCase()}${name.slice(1)}`] ?? null, colors[name]!);
+    }
+    gl.useProgram(skyProgram);
+    gl.uniform1i(su.uA ?? null, 0);
+    gl.uniform1i(su.uB ?? null, 1);
+    gl.uniform1i(su.uDetail ?? null, 2);
+    gl.uniform3fv(su.uSpace ?? null, colors.space!);
+    const hydrogen = colors.hydrogen!;
+    const violet = colors.violet!;
+    gl.uniform3fv(su.uGlow ?? null, [0, 1, 2].map((i) => (hydrogen[i]! + violet[i]!) / 2));
+
+    const makeKey = (): Key | null => {
+      const tex = gl.createTexture();
+      const fb = gl.createFramebuffer();
+      if (!tex || !fb) return null;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      return { tex, fb, time: 0 };
+    };
+    const ka = makeKey();
+    const kb = makeKey();
+    const kc = makeKey();
+    if (!ka || !kb || !kc) return null;
+    // a and b are on screen; c is being built for later.
+    let a = ka;
+    let b = kb;
+    let c = kc;
+    let built = 0;
+    let fieldW = 1;
+    let fieldH = 1;
+
+    const renderField = (key: Key, from = 0, to = SLICES) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, key.fb);
+      gl.viewport(0, 0, fieldW, fieldH);
+      gl.useProgram(fieldProgram);
+      gl.uniform1f(fu.uTime ?? null, key.time);
+      const partial = from > 0 || to < SLICES;
+      if (partial) {
+        const y0 = Math.floor((from / SLICES) * fieldH);
+        const y1 = Math.floor((to / SLICES) * fieldH);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, y0, fieldW, Math.max(0, y1 - y0));
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (partial) gl.disable(gl.SCISSOR_TEST);
+    };
+
+    const resize = (layout: Layout, scale: number, clock: number) => {
+      const w = Math.max(1, Math.round(layout.width * scale));
+      const h = Math.max(1, Math.round(layout.height * scale));
+      if (cnv.width !== w) cnv.width = w;
+      if (cnv.height !== h) cnv.height = h;
+
+      // The gas is soft, so a small keyframe looks the same and costs far less.
+      const fieldScale = Math.min(0.6, Math.sqrt(420000 / Math.max(layout.width * layout.height, 1)));
+      fieldW = Math.max(1, Math.round(layout.width * fieldScale));
+      fieldH = Math.max(1, Math.round(layout.height * fieldScale));
+      for (const key of [a, b, c]) {
+        gl.bindTexture(gl.TEXTURE_2D, key.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fieldW, fieldH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
+
+      gl.useProgram(fieldProgram);
+      gl.uniform2f(fu.uRes ?? null, fieldW, fieldH);
+      gl.uniform2f(fu.uSize ?? null, layout.width, layout.height);
+      gl.uniform1f(fu.uUnit ?? null, layout.unit);
+      gl.uniform4fv(fu.uTitle ?? null, layout.title);
+      gl.uniform2fv(fu.uHeart ?? null, layout.heart);
+      gl.uniform3fv(fu.uLamps ?? null, layout.lamps);
+
+      gl.useProgram(skyProgram);
+      gl.uniform2f(su.uSize ?? null, layout.width, layout.height);
+      gl.uniform1f(su.uPx ?? null, w / layout.width);
+      gl.uniform1f(su.uUnit ?? null, layout.unit);
+      gl.uniform1f(su.uFadeStart ?? null, layout.fadeStart);
+      gl.uniform4fv(su.uStars ?? null, layout.stars);
+
+      a.time = clock;
+      b.time = clock + STEP;
+      c.time = clock + 2 * STEP;
+      renderField(a);
+      renderField(b);
+      built = 0;
+      return true;
+    };
+
+    const draw = (clock: number, frame: Frame) => {
+      // Build the next keyframe a slice at a time, just ahead of need.
+      let f = (clock - a.time) / STEP;
+      if (f >= 1) {
+        if (built < SLICES) renderField(c, built);
+        [a, b, c] = [b, c, a];
+        c.time = b.time + STEP;
+        built = 0;
+        f = Math.min((clock - a.time) / STEP, 1);
+      }
+      const due = Math.min(SLICES, Math.ceil(f * SLICES) + 1);
+      if (built < due) {
+        const to = Math.min(due, built + 2);
+        renderField(c, built, to);
+        built = to;
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cnv.width, cnv.height);
+      gl.useProgram(skyProgram);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, a.tex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, b.tex);
+      gl.uniform1f(su.uMix ?? null, f);
+      gl.uniform1f(su.uTime ?? null, clock);
+      gl.uniform2fv(su.uMouse ?? null, frame.mouse);
+      gl.uniform1f(su.uMouseOn ?? null, frame.mouseOn);
+      gl.uniform2fv(su.uParallax ?? null, frame.parallax);
+      gl.uniform3fv(su.uBg ?? null, frame.bg);
+      gl.uniform1f(su.uDark ?? null, frame.dark);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    // One frame, timed on the GPU: wait for earlier work, draw, then wait
+    // for this frame to finish. Reading back one pixel forces each wait.
+    // Unlike the time between frames, this is not fooled by a browser that
+    // caps the frame rate to save power.
+    const pixel = new Uint8Array(4);
+    const time = (clock: number, frame: Frame) => {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const begin = performance.now();
+      draw(clock, frame);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return performance.now() - begin;
+    };
+
+    return { resize, draw, time };
+  }
+
+  /* ---------- Page ---------- */
+
+  function start(root: HTMLElement) {
+    const cnv = root.querySelector<HTMLCanvasElement>(".aurora__canvas");
+    const meteor = root.querySelector<HTMLElement>(".aurora__meteor");
+    if (!cnv) return;
+
+    const styles = getComputedStyle(root);
+    const colors: Record<string, Vec3> = {};
+    for (const name of ["space", "haze", "violet", "hydrogen", "oxygen", "reflect", "rim"]) {
+      colors[name] = toLinear(styles.getPropertyValue(`--g-${name}`));
+    }
+    let sky = createSky(cnv, colors);
+
+    const readBg = () => toLinear(getComputedStyle(document.body).backgroundColor);
+    let bg = readBg();
+    let bgTarget = bg;
+    let dark = isDark() ? 1 : 0;
+    let darkTarget = dark;
+
+    // The nebula follows the clock, so it is in the same state on every page.
+    let clock = ((Date.now() / 1000) % 3600) + 60;
+    let layout: Layout | null = null;
+    let signature = "";
+    const mouse = { x: 0, y: 0, tx: 0, ty: 0, on: 0, ton: 0 };
+    const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+    let lastInput = -Infinity;
+    let lastDraw = 0;
+    let last = performance.now();
+    let frame = 0;
+    let visible = true;
+    // Screen resolution of the sky pass. In its first seconds the sky times
+    // a few frames on the GPU, and a device that cannot keep up steps down.
+    let scaleCap = 2;
+    const gpuTimes: number[] = [];
+    let nextProbe = performance.now() + 2000;
+
+    // Fit the sky to this page: it covers the header and the opening block,
+    // and fades out in the space before the next block's content.
+    const measure = (): Layout | null => {
+      const hero = document.querySelector<HTMLElement>(".space-hero");
+      if (!hero) return null;
+      const scrollY = window.scrollY;
+      const width = root.clientWidth || window.innerWidth;
+      const rect = hero.getBoundingClientRect();
+      const style = getComputedStyle(hero);
+
+      // The lowest line of the hero's content; a caption may hang into its padding.
+      let contentBottom = rect.top + (parseFloat(style.paddingTop) || 0);
+      for (const child of hero.children) {
+        contentBottom = Math.max(contentBottom, child.getBoundingClientRect().bottom);
+      }
+      const heroBottom = rect.bottom + scrollY;
+      const fadeStart = Math.min(contentBottom + scrollY + 12, heroBottom);
+
+      let end = heroBottom + (parseFloat(style.marginBottom) || 0);
+      const next = hero.nextElementSibling;
+      if (next instanceof HTMLElement) {
+        const nextStyle = getComputedStyle(next);
+        end =
+          next.getBoundingClientRect().top +
+          scrollY +
+          (parseFloat(nextStyle.paddingTop) || 0) +
+          (parseFloat(nextStyle.borderTopWidth) || 0);
+      }
+      const minFade = clamp(window.innerHeight * 0.2, 150, 260);
+      const height = Math.round(Math.max(end - 12, fadeStart + minFade));
+
+      // The headline's text, tightly.
+      const titleEl = hero.querySelector("h1") ?? hero;
+      const range = document.createRange();
+      range.selectNodeContents(titleEl);
+      const tr = range.getBoundingClientRect();
+      const title: Layout["title"] = [
+        tr.left + tr.width / 2,
+        tr.top + scrollY + tr.height / 2,
+        tr.width / 2,
+        tr.height / 2,
+      ];
+
+      // The cluster that lights the cloud sits just beyond the right edge,
+      // level with the middle of the opening block, well below the header.
+      const unit = clamp(width * 0.5, 340, 760);
+      const heart: Layout["heart"] = [width + unit * 0.3, clamp(fadeStart * 0.5, 140, 400)];
+
+      // Three stars inside the cloud scatter blue light around them; a few
+      // more shine in front of it. All keep clear of the header and headline.
+      const top = 96;
+      const span = Math.max(fadeStart - top - 30, 1);
+      const clear = (x: number, y: number, pad: number) =>
+        Math.abs(x - title[0]) > title[2] + pad || Math.abs(y - title[1]) > title[3] + pad;
+      const lamps = new Float32Array(9);
+      const stars = new Float32Array(MAX_STARS * 4);
+      const inside: Vec3[] = [
+        [0.58, 0.25, 1.5],
+        [0.9, 0.74, 1.1],
+        [0.5, 0.86, 0.85],
+      ];
+      inside.forEach(([fx, fy, brightness], i) => {
+        const x = fx * width;
+        const y = top + fy * span;
+        const b = clear(x, y, 60) ? brightness : 0;
+        lamps.set([x, y, b / 1.5], i * 3);
+        stars.set([x, y, b, 0.15], i * 4);
+      });
+      const random = seeded(7919);
+      const count = clamp(Math.round((width * fadeStart) / 120000), 4, MAX_STARS - inside.length);
+      for (let placed = 0, tries = 0; placed < count && tries < 200; tries++) {
+        const x = random() * width;
+        const y = top + random() * span;
+        const brightness = 0.5 + Math.pow(random(), 2) * 1.4;
+        const depth = 0.7 + random() * 0.3;
+        if (!clear(x, y, 36)) continue;
+        stars.set([x, y, brightness, depth], (inside.length + placed) * 4);
+        placed += 1;
+      }
+
+      return { width, height, fadeStart, unit, title, heart, lamps, stars };
+    };
+
+    const state = (): Frame => ({
+      mouse: [mouse.x, mouse.y],
+      mouseOn: mouse.on,
+      parallax: [tilt.x * PARALLAX, tilt.y * PARALLAX],
+      bg,
+      dark,
+    });
+    const draw = () => sky?.draw(clock, state());
+
+    // The header reads where the sky ends, to know when it floats over it.
+    const publish = (next: Layout) => {
+      const edge = String(Math.round(next.fadeStart + (next.height - next.fadeStart) * 0.5));
+      if (document.documentElement.dataset.skyEdge !== edge) {
+        document.documentElement.dataset.skyEdge = edge;
+        window.dispatchEvent(new Event("sky:layout"));
+      }
+    };
+
+    const resize = () => {
+      const next = measure();
+      if (!next) {
+        root.hidden = true;
+        return;
+      }
+      root.style.height = `${next.height}px`;
+      root.style.setProperty("--fade-start", `${(next.fadeStart / next.height) * 100}%`);
+      publish(next);
+
+      const scale = Math.min(window.devicePixelRatio || 1, scaleCap);
+      const key = [next.width, next.height, next.fadeStart, ...next.title, scale * 100]
+        .map(Math.round)
+        .join();
+      if (key === signature) return;
+      signature = key;
+      layout = next;
+      // A new size costs a different amount: time it again.
+      gpuTimes.length = 0;
+      nextProbe = performance.now() + 1500;
+      if (sky && !sky.resize(next, scale, clock)) {
+        sky = null;
+        root.removeAttribute("data-gl");
+      }
+      draw();
+    };
+
+    const tick = (now: number) => {
+      frame = 0;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      clock += dt;
+
+      const follow = (rate: number) => 1 - Math.exp(-dt * rate);
+      mouse.x += (mouse.tx - mouse.x) * follow(3);
+      mouse.y += (mouse.ty - mouse.y) * follow(3);
+      mouse.on += (mouse.ton - mouse.on) * follow(1.8);
+      tilt.x += (tilt.tx - tilt.x) * follow(2.2);
+      tilt.y += (tilt.ty - tilt.y) * follow(2.2);
+      const themeK = follow(6);
+      bg = bg.map((v, i) => v + (bgTarget[i]! - v) * themeK) as Vec3;
+      dark += (darkTarget - dark) * themeK;
+
+      // While something moves, draw every frame; at rest the gas drifts so
+      // slowly that 30 frames a second look the same and cost half.
+      const settling =
+        Math.abs(mouse.ton - mouse.on) > 0.002 ||
+        Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) > 0.002 ||
+        Math.abs(darkTarget - dark) > 0.002;
+      const busy = settling || now - lastInput < 1000;
+      if (busy || now - lastDraw > 31) {
+        if (now > nextProbe) probe(now);
+        else draw();
+        lastDraw = now;
+      }
+      schedule();
+    };
+
+    // Time five frames, a second apart. Other work on the GPU can only make a
+    // frame look slower, so the second fastest is the fairest measure. If it
+    // needs more than half of a 60 Hz frame, draw the sky at a lower
+    // resolution and measure again; otherwise stop measuring.
+    const probe = (now: number) => {
+      if (!sky || scaleCap <= 1) {
+        nextProbe = Infinity;
+        draw();
+        return;
+      }
+      gpuTimes.push(sky.time(clock, state()));
+      nextProbe = now + 1000;
+      if (gpuTimes.length < 5) return;
+      const fair = gpuTimes.sort((x, y) => x - y)[1]!;
+      gpuTimes.length = 0;
+      if (fair > 8) {
+        scaleCap = Math.max(1, scaleCap - 0.5);
+        signature = "";
+        resize();
+      } else {
+        nextProbe = Infinity;
+      }
+    };
+
+    const schedule = () => {
+      if (sky && !frame && visible && !document.hidden && !reduceMotion.matches) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
+    const wake = () => {
+      if (!frame) last = performance.now();
+      schedule();
+    };
+
+    let resizeTimer = 0;
+    const queueResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(resize, 120);
+    };
+    const observer = new ResizeObserver(queueResize);
+    observer.observe(document.body);
+    const hero = document.querySelector(".space-hero");
+    if (hero) observer.observe(hero);
+    document.fonts?.ready.then(queueResize);
+    window.addEventListener("load", queueResize);
+
+    // Rest while scrolled away or in a background tab.
+    new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      wake();
+    }).observe(root);
+    document.addEventListener("visibilitychange", wake);
+    reduceMotion.addEventListener("change", () => {
+      draw();
+      wake();
+    });
+
+    // Theme switch: only the page below the sky changes; ease into it.
+    new MutationObserver(() => {
+      bgTarget = readBg();
+      darkTarget = isDark() ? 1 : 0;
+      if (reduceMotion.matches || !visible) {
+        bg = bgTarget;
+        dark = darkTarget;
+        draw();
+      }
+      wake();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    if (finePointer) {
+      window.addEventListener(
+        "pointermove",
+        (event) => {
+          if (reduceMotion.matches || !layout) return;
+          const y = event.clientY + window.scrollY;
+          mouse.tx = event.clientX;
+          mouse.ty = y;
+          mouse.ton = y < layout.fadeStart ? 1 : 0;
+          if (mouse.on < 0.01) {
+            // Start the swirl where the pointer is, not where it last was.
+            mouse.x = mouse.tx;
+            mouse.y = mouse.ty;
+          }
+          tilt.tx = (event.clientX / window.innerWidth) * 2 - 1;
+          tilt.ty = (event.clientY / window.innerHeight) * 2 - 1;
+          lastInput = performance.now();
+          wake();
+        },
+        { passive: true },
+      );
+      document.documentElement.addEventListener("pointerleave", () => {
+        mouse.ton = 0;
+        tilt.tx = 0;
+        tilt.ty = 0;
+        wake();
+      });
+    }
+
+    // If the GPU resets, show the plain gradient until the sky is rebuilt.
+    cnv.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      sky = null;
+      root.removeAttribute("data-gl");
+    });
+    cnv.addEventListener("webglcontextrestored", () => {
+      sky = createSky(cnv, colors);
+      signature = "";
+      resize();
+      if (sky) root.setAttribute("data-gl", "");
+      wake();
+    });
+
+    // Shooting stars, every 7 to 16 seconds, while the sky is in view.
+    const launch = () => {
+      if (meteor && layout && visible && !document.hidden && !reduceMotion.matches) {
+        const angle = 145 + Math.random() * 25;
+        const distance = 260 + Math.random() * 220;
+        const radians = (angle * Math.PI) / 180;
+        const top = (layout.fadeStart / layout.height) * 100;
+        meteor.style.setProperty("--meteor-x", `${20 + Math.random() * 70}%`);
+        meteor.style.setProperty("--meteor-y", `${4 + Math.random() * top * 0.4}%`);
+        meteor.style.setProperty("--meteor-angle", `${angle}deg`);
+        meteor.style.setProperty("--meteor-dx", `${Math.cos(radians) * distance}px`);
+        meteor.style.setProperty("--meteor-dy", `${Math.sin(radians) * distance}px`);
+        meteor.removeAttribute("data-fly");
+        void meteor.offsetWidth;
+        meteor.setAttribute("data-fly", "");
+      }
+      window.setTimeout(launch, 7000 + Math.random() * 9000);
+    };
+    window.setTimeout(launch, 3500);
+
+    resize();
+    if (sky) root.setAttribute("data-gl", "");
+    schedule();
+  }
+
+  const aurora = document.querySelector<HTMLElement>("[data-aurora]");
+  if (aurora) start(aurora);
+</script>

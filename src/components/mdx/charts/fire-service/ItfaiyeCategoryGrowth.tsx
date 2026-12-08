@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { scaleLinear, scalePoint } from "d3-scale";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 import ArticleChartFrame from "@/components/case-study/ArticleChartFrame";
 import { chartPalette, formatNumber } from "@/components/case-study/chartTheme";
 import data from "@/data/fire-service/itfaiye_processed.json";
 import { useElementSize } from "../shared/useElementSize";
+import { ChartTooltip } from "../shared/ChartTooltip";
 
 // Categorical palette in fixed order (global.css --viz-*); "no action" stays neutral.
 const categoryColors: Record<string, string> = {
@@ -59,9 +60,7 @@ export default function ItfaiyeCategoryGrowth({
   } | null>(null);
 
   const [tooltip, setTooltip] = useState<{
-    x: number;
-    y: number;
-    show: boolean;
+    anchor: DOMRect;
     title: string;
     items: Array<{ label: string; value: number; color: string }>;
   } | null>(null);
@@ -164,15 +163,12 @@ export default function ItfaiyeCategoryGrowth({
     category: string,
     value: number,
   ) => {
-    const svgElement = e.currentTarget.closest("svg");
-    if (!svgElement) return;
-    const svgRect = svgElement.getBoundingClientRect();
-    const elemRect = e.currentTarget.getBoundingClientRect();
+    // The hover strip spans the full chart height; anchor to the visible bar
+    // drawn just before it, so the tooltip sits on top of that bar.
+    const bar = e.currentTarget.previousElementSibling ?? e.currentTarget;
 
     setTooltip({
-      x: elemRect.left - svgRect.left + elemRect.width / 2,
-      y: elemRect.top - svgRect.top - 8,
-      show: true,
+      anchor: bar.getBoundingClientRect(),
       title: `${year} · ${activityLabelsTr[category] ?? category}`,
       items: [
         {
@@ -200,21 +196,9 @@ export default function ItfaiyeCategoryGrowth({
       {!pureCanvas && (
         <p className="viz-scroll-hint">Kaydırarak tüm yılları görün →</p>
       )}
-      {/* HTML Tooltip */}
-      <AnimatePresence>
+      <ChartTooltip anchor={tooltip?.anchor ?? null} onDismiss={handleLeave}>
         {tooltip && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 350, damping: 25 }}
-            className="pointer-events-none absolute z-30 max-w-[240px] rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-popover-foreground shadow-2xl backdrop-blur-md"
-            style={{
-              left: tooltip.x,
-              top: tooltip.y,
-              transform: "translate(-50%, -100%)",
-            }}
-          >
+          <>
             <div className="mb-1 border-b border-border pb-0.5 font-bold text-foreground">
               {tooltip.title}
             </div>
@@ -239,9 +223,9 @@ export default function ItfaiyeCategoryGrowth({
                 </div>
               ))}
             </div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </ChartTooltip>
 
       <svg
         ref={svgRef}
@@ -256,11 +240,10 @@ export default function ItfaiyeCategoryGrowth({
         aria-label={`${selectedYear} yılı yangın dışı görev kategorileri`}
       >
         {/* Y Axis Grid Lines */}
-        {[0, 0.25, 0.5, 0.75, 1].map((p) => {
-          const val = maxSingleVolume * p;
+        {yScale.ticks(4).map((val) => {
           const y = yScale(val);
           return (
-            <g key={`grid-y-${p}`}>
+            <g key={`grid-y-${val}`}>
               <line
                 x1={padding.left}
                 x2={width - padding.right}
@@ -274,7 +257,7 @@ export default function ItfaiyeCategoryGrowth({
                 textAnchor="end"
                 className="fill-muted-foreground font-mono text-[10px]"
               >
-                {formatNumber(Math.round(val / 500) * 500, "tr-TR")}
+                {formatNumber(val, "tr-TR")}
               </text>
             </g>
           );
@@ -301,7 +284,8 @@ export default function ItfaiyeCategoryGrowth({
         <g>
           {data.yearly_totals.map((yearRow: any) => {
             const x = xScale(yearRow.year) ?? 0;
-            const groupWidth = 48; // width of group
+            // Keep a clear gap between year groups on narrow screens.
+            const groupWidth = Math.min(48, xScale.step() * 0.72);
             const barGap = 1.5; // gap between bars
             const totalGaps = barGap * (activeCats.length - 1);
             const barWidth = Math.max(
@@ -420,14 +404,14 @@ export default function ItfaiyeCategoryGrowth({
       }`}
     >
       {pureCanvas && (
-        <div className="flex min-h-11 items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-sm text-foreground">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="min-w-0 flex-1 basis-56 truncate text-sm text-foreground">
             {activeRead.year} · {activeRead.label}{" "}
             <strong className="font-mono font-medium tabular-nums">
               {formatNumber(activeRead.value, "tr-TR")}
             </strong>
           </p>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <select
               value={selectedYear}
               onChange={(event) => setSelectedYear(Number(event.target.value))}
@@ -465,12 +449,9 @@ export default function ItfaiyeCategoryGrowth({
       )}
       {chartCore}
       {pureCanvas && (
-        <div className="flex min-h-7 items-center gap-2 overflow-hidden text-[11px] font-medium text-muted-foreground">
+        <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-muted-foreground">
           {activeCats.map((category) => (
-            <span
-              key={category}
-              className="flex min-w-0 items-center gap-1 truncate"
-            >
+            <span key={category} className="flex items-center gap-1">
               <span
                 className="h-1.5 w-1.5 shrink-0 rounded-full"
                 style={{

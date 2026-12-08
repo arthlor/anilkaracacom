@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { scaleLinear, scalePoint } from "d3-scale";
 import { line as d3Line } from "d3-shape";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 import ArticleChartFrame from "@/components/case-study/ArticleChartFrame";
 import { chartPalette, formatNumber } from "@/components/case-study/chartTheme";
 import data from "@/data/fire-service/itfaiye_processed.json";
 import { useElementSize } from "../shared/useElementSize";
+import { ChartTooltip, svgBoxToRect } from "../shared/ChartTooltip";
 
 // Heat-progression colors for the years 2021-2025 (dimmer to brighter Sky Blue)
 // Ordered years read light → dark (dark mode: dark → light). See --seq-* in global.css.
@@ -68,9 +69,7 @@ export default function ItfaiyeAnimalRescueFocus({
   });
 
   const [tooltip, setTooltip] = useState<{
-    x: number;
-    y: number;
-    show: boolean;
+    anchor: DOMRect;
     monthName: string;
     monthNum: number;
     items: Array<{ year: number; value: number; color: string }>;
@@ -144,7 +143,7 @@ export default function ItfaiyeAnimalRescueFocus({
         (currentYearTotalRow.decontamination ?? 0)
       : 10000;
 
-    const share = ((yrTotal / overallTotal) * 100).toFixed(1);
+    const share = ((yrTotal / overallTotal) * 100).toFixed(1).replace(".", ",");
 
     // June value for this year
     const juneVal =
@@ -156,7 +155,7 @@ export default function ItfaiyeAnimalRescueFocus({
       seriesData[selectedYear]?.find((r) => r.monthNum === 2)?.value ?? 0;
     const winterAvg = Math.round((janVal + febVal) / 2);
 
-    const ratio = (juneVal / (winterAvg || 1)).toFixed(1);
+    const ratio = (juneVal / (winterAvg || 1)).toFixed(1).replace(".", ",");
 
     return {
       total: yrTotal,
@@ -205,21 +204,24 @@ export default function ItfaiyeAnimalRescueFocus({
 
   const activeYearCount = years.filter((yr) => activeYears[yr]).length;
 
+  // On a narrow chart a floating tooltip covers most of the plot, whatever
+  // its position. There the year buttons under the chart show the month's
+  // values instead, and a guide line marks the month.
+  const readout = pureCanvas && width < 520;
+  const monthValue = (yr: number, monthNum: number) =>
+    seriesData[yr]?.find((r) => r.monthNum === monthNum)?.value ?? 0;
+
   // Multi-line tooltip display on hovering or focusing columns
   const showMonthTooltip = (target: SVGElement, monthNum: number) => {
     const svgElement = target.closest("svg");
     if (!svgElement) return;
-    const svgRect = svgElement.getBoundingClientRect();
-    const elemRect = target.getBoundingClientRect();
 
     const items: Array<{ year: number; value: number; color: string }> = [];
     years.forEach((yr) => {
       if (activeYears[yr]) {
-        const val =
-          seriesData[yr]?.find((r) => r.monthNum === monthNum)?.value ?? 0;
         items.push({
           year: yr,
-          value: val,
+          value: monthValue(yr, monthNum),
           color: yearColors[yr] ?? "#8c98ad",
         });
       }
@@ -227,10 +229,16 @@ export default function ItfaiyeAnimalRescueFocus({
 
     items.sort((a, b) => b.value - a.value);
 
+    // Anchor above the month's highest point, not the full-height hover strip.
+    const peak = Math.max(0, ...items.map((item) => item.value));
+    const anchor = svgBoxToRect(
+      svgElement,
+      xScale(monthNum) ?? 0,
+      yScale(peak),
+    );
+
     setTooltip({
-      x: elemRect.left - svgRect.left + elemRect.width / 2,
-      y: elemRect.top - svgRect.top - 8,
-      show: true,
+      anchor,
       monthName: fullMonthNames[monthNum - 1] ?? "",
       monthNum,
       items,
@@ -260,9 +268,9 @@ export default function ItfaiyeAnimalRescueFocus({
     setTooltip(null);
   };
   const activeMonth = tooltip?.monthNum ?? selectedMonth;
-  const activeMonthValue =
-    seriesData[selectedYear]?.find((row) => row.monthNum === activeMonth)
-      ?.value ?? 0;
+  const activeMonthValue = monthValue(selectedYear, activeMonth);
+  const guideMonth = readout ? activeMonth : (tooltip?.monthNum ?? null);
+  const guideX = guideMonth === null ? 0 : (xScale(guideMonth) ?? 0);
 
   const chartBody = (
     <div
@@ -302,21 +310,12 @@ export default function ItfaiyeAnimalRescueFocus({
         {!pureCanvas && (
           <p className="viz-scroll-hint">Kaydırarak tüm ayları görün →</p>
         )}
-        {/* HTML Tooltip */}
-        <AnimatePresence>
+        <ChartTooltip
+          anchor={readout ? null : (tooltip?.anchor ?? null)}
+          onDismiss={handleLeave}
+        >
           {tooltip && (
-            <motion.div
-              initial={{ opacity: 0, y: 6, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ type: "spring", stiffness: 350, damping: 25 }}
-              className="pointer-events-none absolute z-30 min-w-[150px] rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-popover-foreground shadow-2xl backdrop-blur-md"
-              style={{
-                left: tooltip.x,
-                top: tooltip.y,
-                transform: "translate(-50%, -100%)",
-              }}
-            >
+            <>
               <div className="mb-1 border-b border-border pb-0.5 font-bold text-foreground">
                 {tooltip.monthName} Ayı Karşılaştırmalı Vakalar
               </div>
@@ -340,9 +339,9 @@ export default function ItfaiyeAnimalRescueFocus({
                   </div>
                 ))}
               </div>
-            </motion.div>
+            </>
           )}
-        </AnimatePresence>
+        </ChartTooltip>
 
         <svg
           ref={svgRef}
@@ -357,11 +356,10 @@ export default function ItfaiyeAnimalRescueFocus({
           aria-label={`${selectedYear} hayvan kurtarma vakalarının aylık seyri`}
         >
           {/* Y Axis Grid Lines */}
-          {[0, 0.25, 0.5, 0.75, 1].map((p) => {
-            const val = maxVal * p;
+          {yScale.ticks(4).map((val) => {
             const y = yScale(val);
             return (
-              <g key={`grid-y-${p}`}>
+              <g key={`grid-y-${val}`}>
                 <line
                   x1={padding.left}
                   x2={width - padding.right}
@@ -375,7 +373,7 @@ export default function ItfaiyeAnimalRescueFocus({
                   textAnchor="end"
                   className="fill-muted-foreground font-mono text-[10px]"
                 >
-                  {formatNumber(Math.round(val / 500) * 500, "tr-TR")}
+                  {formatNumber(val, "tr-TR")}
                 </text>
               </g>
             );
@@ -425,53 +423,79 @@ export default function ItfaiyeAnimalRescueFocus({
             );
           })}
 
-          {/* Render Lines */}
-          {years.map((yr) => {
-            const isActive = activeYears[yr];
-            if (!isActive) return null;
+          {guideMonth !== null && (
+            <line
+              x1={guideX}
+              x2={guideX}
+              y1={padding.top}
+              y2={height - padding.bottom}
+              stroke="hsl(var(--foreground) / 0.3)"
+              strokeDasharray="3 3"
+              className="pointer-events-none"
+            />
+          )}
 
-            const isSelected = selectedYear === yr;
-            const color = yearColors[yr] ?? "#8c98ad";
-            const points = seriesData[yr] ?? [];
-            const path = lineGenerator(points) ?? "";
+          {/* The lines, with the focus year drawn last so it sits on top. */}
+          {[...years]
+            .sort(
+              (a, b) =>
+                Number(a === selectedYear) - Number(b === selectedYear),
+            )
+            .map((yr) => {
+              if (!activeYears[yr]) return null;
+              const isSelected = selectedYear === yr;
 
-            return (
-              <g key={`line-group-${yr}`}>
+              return (
+                // The lines let the pointer through to the month strips
+                // under them, or a hover or tap on a line would miss.
                 <motion.path
-                  d={path}
+                  key={`line-${yr}`}
+                  className="pointer-events-none"
+                  d={lineGenerator(seriesData[yr] ?? []) ?? ""}
                   fill="none"
-                  stroke={color}
+                  stroke={yearColors[yr] ?? "#8c98ad"}
                   strokeWidth={isSelected ? 2.5 : 1.5}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   animate={{
-                    opacity: isSelected ? 1 : 0.28,
+                    opacity: isSelected ? 1 : 0.5,
                   }}
                   transition={{ duration: 0.2 }}
                 />
+              );
+            })}
 
-                {/* Dot markers on Selected/Active year vertices */}
-                {isSelected &&
-                  points.map((pt) => {
-                    const cx = xScale(pt.monthNum) ?? 0;
-                    const cy = yScale(pt.value);
+          {/* The other years' points on the guide line. The focus year has
+              a point at every month, drawn after these so it stays on top. */}
+          {guideMonth !== null &&
+            years.map((yr) =>
+              activeYears[yr] && yr !== selectedYear ? (
+                <circle
+                  key={`guide-${yr}`}
+                  cx={guideX}
+                  cy={yScale(monthValue(yr, guideMonth))}
+                  r={3}
+                  fill={yearColors[yr] ?? "#8c98ad"}
+                  stroke="hsl(var(--card))"
+                  strokeWidth={1.5}
+                  className="pointer-events-none"
+                />
+              ) : null,
+            )}
 
-                    return (
-                      <circle
-                        key={`point-${yr}-${pt.monthNum}`}
-                        cx={cx}
-                        cy={cy}
-                        r={4}
-                        fill={color}
-                        stroke="hsl(var(--card))"
-                        strokeWidth={2}
-                        className="pointer-events-none"
-                      />
-                    );
-                  })}
-              </g>
-            );
-          })}
+          {activeYears[selectedYear] &&
+            (seriesData[selectedYear] ?? []).map((pt) => (
+              <circle
+                key={`point-${pt.monthNum}`}
+                cx={xScale(pt.monthNum) ?? 0}
+                cy={yScale(pt.value)}
+                r={4}
+                fill={yearColors[selectedYear] ?? "#8c98ad"}
+                stroke="hsl(var(--card))"
+                strokeWidth={2}
+                className="pointer-events-none"
+              />
+            ))}
         </svg>
       </div>
 
@@ -495,17 +519,31 @@ export default function ItfaiyeAnimalRescueFocus({
             <button
               key={`legend-${yr}`}
               type="button"
-              className="min-h-9 min-w-0 rounded-full border border-border px-1 font-mono text-[11px] text-muted-foreground data-[active=true]:text-foreground"
+              className={`flex min-w-0 items-center justify-center border border-border px-1 font-mono text-[11px] text-muted-foreground data-[active=true]:text-foreground ${
+                readout ? "min-h-11 rounded-xl" : "min-h-9 rounded-full"
+              }`}
               data-active={isActive}
               aria-pressed={isActive}
               disabled={isLocked}
               onClick={() => toggleYear(yr)}
             >
-              <span
-                className="mr-1.5 inline-block h-[2px] w-3 align-middle"
-                style={{ background: color, opacity: isActive ? 1 : 0.25 }}
-              />
-              {yr}
+              {/* The month's value sits under the year, on its left edge. */}
+              <span className="grid grid-cols-[auto_auto] items-center gap-x-1.5 gap-y-1 text-left leading-none">
+                <span
+                  className="h-[2px] w-3"
+                  style={{ background: color, opacity: isActive ? 1 : 0.25 }}
+                />
+                <span>{yr}</span>
+                {readout && (
+                  <span
+                    className={`col-start-2 tabular-nums ${
+                      isSelected ? "font-semibold" : ""
+                    }`}
+                  >
+                    {formatNumber(monthValue(yr, activeMonth), "tr-TR")}
+                  </span>
+                )}
+              </span>
             </button>
           ) : (
             <div key={`legend-${yr}`} className="flex items-center gap-1">

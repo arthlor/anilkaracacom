@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import ArticleChartFrame from "@/components/case-study/ArticleChartFrame";
 import {
@@ -179,6 +179,22 @@ function MotorcycleGrowthTimeline() {
   const [selectedIndex, setSelectedIndex] = useState(TIMELINE_DATA.length - 1);
   const active = TIMELINE_DATA[selectedIndex] ?? TIMELINE_DATA[0]!;
   const growth = CONFIRMED_GROWTH_SUMMARY.period2022to2026;
+  const periodsRef = useRef<HTMLDivElement>(null);
+
+  // On a phone the period chips scroll sideways; keep the selected one in
+  // view (the default, the latest period, starts off-screen otherwise).
+  useEffect(() => {
+    const group = periodsRef.current;
+    const chip = group?.children[selectedIndex] as HTMLElement | undefined;
+    if (!group || !chip || group.scrollWidth <= group.clientWidth) return;
+    const offset =
+      chip.getBoundingClientRect().left - group.getBoundingClientRect().left;
+    group.scrollTo({
+      left:
+        group.scrollLeft + offset - (group.clientWidth - chip.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [selectedIndex]);
 
   return (
     <ArticleChartFrame
@@ -234,14 +250,17 @@ function MotorcycleGrowthTimeline() {
         </div>
       }
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <span>Kaynak: TÜİK motorlu kara taşıtları</span>
-          <span className="font-mono">Ocak 2005 – Haziran 2026</span>
+          <span className="ml-auto whitespace-nowrap font-mono">
+            Ocak 2005 – Haziran 2026
+          </span>
         </div>
       }
     >
       <div className="space-y-5">
         <div
+          ref={periodsRef}
           className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]"
           role="group"
           aria-label="Dönem seçin"

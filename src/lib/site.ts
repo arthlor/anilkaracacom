@@ -79,12 +79,6 @@ export const pillarConfig: Record<
   },
 };
 
-export const navigationLinks = [
-  { href: "/articles", label: "Articles" },
-  { href: "/projects", label: "Projects" },
-  { href: "/about", label: "About" },
-] as const;
-
 export const socialLinks = [
   { href: PUBLIC_LINKEDIN_URL, label: "LinkedIn", handle: "anil-karaca" },
   { href: PUBLIC_GITHUB_URL, label: "GitHub", handle: "arthlor" },

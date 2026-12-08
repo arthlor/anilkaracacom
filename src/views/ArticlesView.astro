@@ -1,0 +1,247 @@
+---
+import { getCollection } from "astro:content";
+
+import ArticleCard from "../components/ArticleCard.astro";
+import JsonLd from "../components/JsonLd.astro";
+import {
+  getArticleHref,
+  isPublicEntryData,
+  sortEntriesByDateDesc,
+} from "../lib/content";
+import MainLayout from "../layouts/MainLayout.astro";
+import { buildArticleListSchema } from "../lib/seo";
+import { t, type Lang } from "../i18n/ui";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const ui = t(lang).articles;
+const names = t(lang).languageName;
+
+const articles = sortEntriesByDateDesc(
+  await getCollection("articles", ({ data }) => isPublicEntryData(data)),
+);
+const [lead, ...rest] = articles;
+const counts = {
+  all: articles.length,
+  en: articles.filter((entry) => entry.data.language === "en").length,
+  tr: articles.filter((entry) => entry.data.language === "tr").length,
+};
+// Rows of three, led by enough rows of two that none is left short.
+const pairs = [0, 4, 2][rest.length % 3] ?? 0;
+
+const collection = {
+  "@type": "CollectionPage",
+  name: ui.title,
+  mainEntity: buildArticleListSchema(
+    articles.map((entry) => ({
+      href: entry.data.externalUrl ? getArticleHref(entry) : `${getArticleHref(entry)}/`,
+      title: entry.data.title,
+    })),
+  ),
+};
+---
+
+<MainLayout title={ui.title} description={ui.description} lang={lang}>
+  <JsonLd schema={collection} />
+  <header class="page-head container space-hero theme-dark">
+    <p class="kicker">{ui.kicker}</p>
+    <h1 class="t-display">{ui.before}<em>{ui.em}</em>{ui.after}</h1>
+    <p class="t-lede">{ui.lede}</p>
+    {
+      counts.en > 0 && counts.tr > 0 && (
+        <div class="filter" role="group" aria-label={ui.filter} data-filter>
+          <button type="button" aria-pressed="true" data-lang="all">
+            {ui.all} <span>{counts.all}</span>
+          </button>
+          <button type="button" aria-pressed="false" data-lang="en">
+            {names.en} <span>{counts.en}</span>
+          </button>
+          <button type="button" aria-pressed="false" data-lang="tr">
+            {names.tr} <span>{counts.tr}</span>
+          </button>
+        </div>
+      )
+    }
+  </header>
+
+  <div class="container articles" data-articles>
+    {
+      lead && (
+        <div class="articles__lead" data-lang={lead.data.language}>
+          <ArticleCard
+            entry={lead}
+            variant="feature"
+            headingLevel="h2"
+            loading="eager"
+            fetchpriority="high"
+            lang={lang}
+          />
+        </div>
+      )
+    }
+
+    <ul class="articles__grid" role="list">
+      {
+        rest.map((entry, index) => (
+          <li
+            data-lang={entry.data.language}
+            class:list={[
+              index < pairs && "articles__pair",
+              rest.length % 2 === 1 &&
+                index === rest.length - 1 &&
+                "articles__last-odd",
+            ]}
+          >
+            <ArticleCard
+              entry={entry}
+              headingLevel="h2"
+              lang={lang}
+              sizes={
+                index < pairs
+                  ? "(min-width: 900px) 560px, (min-width: 600px) 50vw, 100vw"
+                  : undefined
+              }
+            />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</MainLayout>
+
+<script>
+  // Shows one language at a time. Without JavaScript every article stays visible.
+  const group = document.querySelector<HTMLElement>("[data-filter]");
+  const list = document.querySelector<HTMLElement>("[data-articles]");
+  group?.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("button");
+    if (!button || !list) return;
+    const lang = button.dataset.lang ?? "all";
+    for (const other of group.querySelectorAll("button")) {
+      other.setAttribute("aria-pressed", String(other === button));
+    }
+    if (lang === "all") delete list.dataset.filter;
+    else list.dataset.filter = lang;
+  });
+</script>
+
+<style>
+  .page-head .t-display {
+    max-width: 14ch;
+  }
+
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 28px;
+  }
+
+  .filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease;
+  }
+
+  .filter button span {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .filter button:hover {
+    border-color: hsl(var(--foreground) / 0.3);
+  }
+
+  .filter button[aria-pressed="true"] {
+    border-color: hsl(var(--foreground));
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+
+  .filter button[aria-pressed="true"] span {
+    color: hsl(var(--background) / 0.7);
+  }
+
+  /* Filtered: hide the other language and fall back to an even grid. */
+  [data-filter="en"] [data-lang]:not([data-lang="en"]),
+  [data-filter="tr"] [data-lang]:not([data-lang="tr"]) {
+    display: none;
+  }
+
+  [data-filter] .articles__grid > li {
+    grid-column: span 2;
+  }
+
+  @media (max-width: 899px) {
+    [data-filter] .articles__grid > li {
+      grid-column: auto;
+    }
+  }
+
+  .articles {
+    padding-bottom: clamp(80px, 10vw, 128px);
+  }
+
+  .articles__lead {
+    padding-bottom: clamp(40px, 6vw, 64px);
+    margin-bottom: clamp(40px, 6vw, 64px);
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .articles__grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 56px 24px;
+  }
+
+  .articles__grid > li {
+    grid-column: span 2;
+  }
+
+  .articles__grid > .articles__pair {
+    grid-column: span 3;
+  }
+
+  @media (max-width: 899px) {
+    .articles__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .articles__grid > li,
+    .articles__grid > .articles__pair {
+      grid-column: auto;
+    }
+  }
+
+  /* A card left alone on the last row of two spans it instead. */
+  @media (min-width: 600px) and (max-width: 899px) {
+    .articles__grid > .articles__last-odd {
+      grid-column: 1 / -1;
+    }
+
+    .articles__last-odd :global(.card__media img) {
+      aspect-ratio: 2 / 1;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .articles__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 40px;
+    }
+  }
+</style>

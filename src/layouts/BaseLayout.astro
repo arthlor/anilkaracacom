@@ -5,6 +5,8 @@ import { PUBLIC_GA_MEASUREMENT_ID } from "astro:env/client";
 import { siteConfig, themeStorageKey } from "../lib/site";
 // Same hashed file the CSS asks for; preloading it lets text paint sooner.
 import interLatin from "@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2?url";
+// Turkish letters (ı, ş, ğ, İ) live in the latin-ext file, and every page shows them.
+import interLatinExt from "@fontsource-variable/inter/files/inter-latin-ext-opsz-normal.woff2?url";
 
 const gaMeasurementId = PUBLIC_GA_MEASUREMENT_ID;
 const defaultTheme = siteConfig.defaultTheme;
@@ -22,6 +24,7 @@ interface Props {
   articleModifiedTime?: string | undefined;
   articleAuthor?: string | undefined;
   articleSection?: string | undefined;
+  alternates?: Record<string, string> | undefined;
 }
 
 const {
@@ -37,6 +40,7 @@ const {
   articleModifiedTime,
   articleAuthor,
   articleSection,
+  alternates,
 } = Astro.props;
 ---
 
@@ -61,10 +65,17 @@ const {
       type="font/woff2"
       crossorigin
     />
+    <link
+      rel="preload"
+      href={interLatinExt}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <meta name="generator" content={Astro.generator} />
 
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fbfaf9" />
+    <meta name="theme-color" content="#05060b" />
     <script is:inline>
       (() => {
         const root = document.documentElement;
@@ -109,8 +120,11 @@ const {
             'meta[name="theme-color"]',
           );
 
-          if (themeColorMeta) {
-            themeColorMeta.content = isDark ? "#111110" : "#fbfaf9";
+          // Every page opens on the night sky; the header updates this
+          // once the page scrolls past it.
+          if (themeColorMeta && !themeColorMeta.dataset.ready) {
+            themeColorMeta.content = "#05060b";
+            themeColorMeta.dataset.ready = "";
           }
         };
 
@@ -161,6 +175,7 @@ const {
       articleModifiedTime={articleModifiedTime}
       articleAuthor={articleAuthor}
       articleSection={articleSection}
+      alternates={alternates}
     />
 
     {

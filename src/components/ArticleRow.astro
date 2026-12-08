@@ -5,12 +5,14 @@ import {
   isExternalArticle,
   type ArticleEntry,
 } from "../lib/content";
+import type { Lang } from "../i18n/ui";
 
 interface Props {
   entry: ArticleEntry;
+  lang?: Lang;
 }
 
-const { entry } = Astro.props;
+const { entry, lang = "en" } = Astro.props;
 
 const href = getArticleHref(entry);
 const external = isExternalArticle(entry);
@@ -19,7 +21,7 @@ const { title, language, pubDate } = entry.data;
 
 <article class="row">
   <time class="t-meta row__date" datetime={pubDate.toISOString()}>
-    {formatEntryDate(pubDate, "en")}
+    {formatEntryDate(pubDate, lang)}
   </time>
   <h3 class="row__title" lang={language}>
     <!-- The link stretches over the row, so its accessible name stays just the title. -->

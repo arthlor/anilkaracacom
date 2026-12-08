@@ -8,6 +8,7 @@ import {
   isExternalArticle,
   type ArticleEntry,
 } from "../lib/content";
+import { t, type Lang } from "../i18n/ui";
 
 interface Props {
   entry: ArticleEntry;
@@ -15,8 +16,12 @@ interface Props {
   variant?: "default" | "feature";
   headingLevel?: "h2" | "h3";
   loading?: "eager" | "lazy";
+  /** Marks the card image as the page's main image. */
+  fetchpriority?: "high" | "auto";
   /** Overrides the image sizes hint when the grid gives the card more room. */
   sizes?: string | undefined;
+  /** Interface language for the date and labels. */
+  lang?: Lang;
 }
 
 const {
@@ -24,7 +29,9 @@ const {
   variant = "default",
   headingLevel: Heading = "h3",
   loading = "lazy",
+  fetchpriority = "auto",
   sizes,
+  lang = "en",
 } = Astro.props;
 
 const href = getArticleHref(entry);
@@ -53,6 +60,7 @@ const isFeature = variant === "feature";
               : "(min-width: 900px) 360px, (min-width: 600px) 50vw, 100vw")
           }
           loading={loading}
+          fetchpriority={fetchpriority}
         />
       </div>
     )
@@ -62,15 +70,15 @@ const isFeature = variant === "feature";
     {isFeature && <p class="card__dek" lang={language}>{description}</p>}
     <p class="t-meta card__meta">
       <time datetime={pubDate.toISOString()}>
-        {formatEntryDate(pubDate, "en")}
+        {formatEntryDate(pubDate, lang)}
       </time>
       <span aria-hidden="true">·</span>
-      <span>{getLanguageLabel(language)}</span>
+      <span>{getLanguageLabel(language, lang)}</span>
       {
         external && (
           <>
             <span aria-hidden="true">·</span>
-            <span>Report ↗</span>
+            <span>{t(lang).articles.report} ↗</span>
           </>
         )
       }

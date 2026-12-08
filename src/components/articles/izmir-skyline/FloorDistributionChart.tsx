@@ -233,7 +233,9 @@ function FloorDistributionChart() {
         </div>
       </header>
 
-      <div className="max-h-[640px] min-w-0 overflow-y-auto overflow-x-hidden">
+      {/* Side and top padding leave room for the focus ring, which the
+          scroll container would otherwise clip. */}
+      <div className="-mx-1 max-h-[640px] min-w-0 overflow-y-auto overflow-x-hidden px-1 pt-1">
         {status !== "ready" && (
           <div
             className="grid min-h-[240px] place-items-center p-6 text-center"
@@ -290,7 +292,7 @@ function FloorDistributionChart() {
                 onClick={() => toggleDistrict(district.district)}
                 aria-expanded={isExpanded}
                 aria-controls={`neighborhood-${district.district}`}
-                className="group block w-full min-w-0 py-3 text-left"
+                className="group block w-full min-w-0 rounded-sm py-3 text-left focus-visible:outline-offset-[1px]"
               >
                 <div className="mb-2 flex min-w-0 items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate text-sm font-semibold group-hover:underline group-hover:underline-offset-4">
@@ -298,7 +300,9 @@ function FloorDistributionChart() {
                   </span>
                   <span className="flex shrink-0 items-baseline gap-3 font-mono text-[11px] tabular-nums text-muted-foreground">
                     {district.tiers.tier_20_plus > 0 && (
-                      <span>20+ kat: {district.tiers.tier_20_plus}</span>
+                      <span>
+                        20+ kat: {formatNumber(district.tiers.tier_20_plus)}
+                      </span>
                     )}
                     <span className="text-foreground">
                       {formatNumber(total)}

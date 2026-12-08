@@ -13,8 +13,8 @@ npm run dev
 Use `npm run build` as the main local quality gate. It runs Astro's type and
 content checks before producing the static site.
 
-The six CV PDFs in `cvs/` are kept in the repository and are not published to
-the website. They are generated, not edited by hand:
+The eight CVs in `cvs/` (each as PDF and Word) are kept in the repository and
+are not published to the website. They are generated, not edited by hand:
 
 ```bash
 .venv/bin/python scripts/generate_cvs.py

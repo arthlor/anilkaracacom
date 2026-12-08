@@ -7,6 +7,8 @@ import ArticleChartFrame from "@/components/case-study/ArticleChartFrame";
 import { chartPalette, formatNumber } from "@/components/case-study/chartTheme";
 import { cn } from "@/lib/utils";
 import rawData from "@/data/traffic/yearly_accident_frequency_streets.json";
+import { ChartTooltip } from "../shared/ChartTooltip";
+import { useElementSize } from "../shared/useElementSize";
 
 type StreetSeries = {
   name: string;
@@ -98,16 +100,13 @@ export default function StreetFrequencyLineChart({
   );
   const [hoveredStreet, setHoveredStreet] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{
-    x: number;
-    y: number;
-    show: boolean;
+    anchor: DOMRect;
     title: string;
     value: string;
     year: number;
   } | null>(null);
   const [pinnedTooltip, setPinnedTooltip] = useState<{
-    x: number;
-    y: number;
+    anchor: DOMRect;
     title: string;
     value: string;
     year: number;
@@ -115,6 +114,7 @@ export default function StreetFrequencyLineChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(720);
+  const canvasSize = useElementSize(canvasRef);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -143,9 +143,16 @@ export default function StreetFrequencyLineChart({
 
   const compact = pureCanvas && containerWidth < 560;
   const width = compact ? containerWidth : 720;
-  const height = compact ? 248 : 300;
+  // On a phone the chart fills the stage height instead of letterboxing a
+  // fixed 248px drawing inside it.
+  const height = compact
+    ? canvasSize
+      ? Math.min(Math.max(Math.round(canvasSize.height), 220), 420)
+      : 248
+    : 300;
+  // The compact right margin holds the selected street's "#rank" label.
   const padding = compact
-    ? { top: 24, right: 14, bottom: 34, left: 34 }
+    ? { top: 24, right: 32, bottom: 34, left: 34 }
     : { top: 24, right: 160, bottom: 28, left: 48 };
   const innerWidth = width - padding.left - padding.right;
   const innerHeight = height - padding.top - padding.bottom;
@@ -172,20 +179,14 @@ export default function StreetFrequencyLineChart({
       return;
     }
 
-    const svgRect = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
-    const canvasRect = canvasRef.current?.getBoundingClientRect();
-    const elemRect = e.currentTarget.getBoundingClientRect();
-
-    if (svgRect && canvasRect) {
-      setTooltip({
-        x: elemRect.left - svgRect.left + elemRect.width / 2,
-        y: elemRect.top - canvasRect.top - 8,
-        show: true,
-        title: streetName,
-        value: `Rank #${rank} (${val} crashes)`,
-        year: year,
-      });
-    }
+    // Anchor to the visible dot drawn just before the larger hit circle.
+    const dot = e.currentTarget.previousElementSibling ?? e.currentTarget;
+    setTooltip({
+      anchor: dot.getBoundingClientRect(),
+      title: streetName,
+      value: `Rank #${rank} (${formatNumber(val, "en-US")} crashes)`,
+      year: year,
+    });
     setHoveredStreet(streetName);
   };
 
@@ -196,20 +197,13 @@ export default function StreetFrequencyLineChart({
     rank: number,
     val: number,
   ) => {
-    const target = e.currentTarget;
-    const svgRect = target.ownerSVGElement?.getBoundingClientRect();
-    const canvasRect = canvasRef.current?.getBoundingClientRect();
-    const elemRect = target.getBoundingClientRect();
-
-    if (svgRect && canvasRect) {
-      setPinnedTooltip({
-        x: elemRect.left - svgRect.left + elemRect.width / 2,
-        y: elemRect.top - canvasRect.top - 8,
-        title: streetName,
-        value: `Rank #${rank} (${val} crashes)`,
-        year: year,
-      });
-    }
+    const dot = e.currentTarget.previousElementSibling ?? e.currentTarget;
+    setPinnedTooltip({
+      anchor: dot.getBoundingClientRect(),
+      title: streetName,
+      value: `Rank #${rank} (${formatNumber(val, "en-US")} crashes)`,
+      year: year,
+    });
     setTooltip(null);
     setHoveredStreet(null);
     setSelectedStreet(streetName);
@@ -225,6 +219,32 @@ export default function StreetFrequencyLineChart({
   };
 
   const activeTooltip = pinnedTooltip ?? tooltip;
+
+  const dismissTooltip = () => {
+    setPinnedTooltip(null);
+    setTooltip(null);
+    setHoveredStreet(null);
+  };
+
+  const tooltipBody = activeTooltip && (
+    <>
+      <div className="flex items-center gap-1.5 font-bold text-foreground">
+        <span className="truncate">{activeTooltip.title}</span>
+      </div>
+      <div className="mt-1 text-[10px] text-muted-foreground">
+        Year {activeTooltip.year} · {activeTooltip.value}
+      </div>
+      {pinnedTooltip && (
+        <button
+          type="button"
+          className="mt-1 min-h-11 rounded-md px-2 text-[11px] font-medium text-muted-foreground"
+          onClick={() => setPinnedTooltip(null)}
+        >
+          Dismiss
+        </button>
+      )}
+    </>
+  );
 
   const chartBody = (
     <div
@@ -255,50 +275,33 @@ export default function StreetFrequencyLineChart({
         </div>
       )}
       <div ref={canvasRef} className="relative min-h-0 flex-1">
-        <AnimatePresence>
-          {activeTooltip && (
-            <motion.div
-              initial={{ opacity: 0, y: 6, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              className={cn(
-                "absolute z-30 max-w-[calc(100%-1rem)] rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-md",
-                pinnedTooltip ? "pointer-events-auto" : "pointer-events-none",
-                compact && "inset-x-2 bottom-1",
-              )}
-              {...(!compact
-                ? {
-                    style: {
-                      left: Math.min(
-                        Math.max(activeTooltip.x, 86),
-                        Math.max(containerWidth - 86, 86),
-                      ),
-                      top: Math.max(activeTooltip.y, 58),
-                      transform: "translate(-50%, -100%)",
-                    },
-                  }
-                : {})}
-              role="status"
-            >
-              <div className="flex items-center gap-1.5 font-bold text-foreground">
-                <span className="truncate">{activeTooltip.title}</span>
-              </div>
-              <div className="mt-1 text-[10px] text-muted-foreground">
-                Year {activeTooltip.year} · {activeTooltip.value}
-              </div>
-              {pinnedTooltip && (
-                <button
-                  type="button"
-                  className="mt-1 min-h-11 rounded-md px-2 text-[11px] font-medium text-muted-foreground"
-                  onClick={() => setPinnedTooltip(null)}
-                >
-                  Dismiss
-                </button>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {compact ? (
+          <AnimatePresence>
+            {activeTooltip && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                className={cn(
+                  "absolute inset-x-2 bottom-1 z-30 rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-md",
+                  pinnedTooltip ? "pointer-events-auto" : "pointer-events-none",
+                )}
+                role="status"
+              >
+                {tooltipBody}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        ) : (
+          <ChartTooltip
+            anchor={activeTooltip?.anchor ?? null}
+            onDismiss={dismissTooltip}
+            interactive={Boolean(pinnedTooltip)}
+          >
+            {tooltipBody}
+          </ChartTooltip>
+        )}
 
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -364,16 +367,13 @@ export default function StreetFrequencyLineChart({
             const path = rankLine(points) ?? "";
 
             return (
-              <g
-                key={street.name}
-                style={{
-                  opacity,
-                  transition: "opacity 200ms ease",
-                }}
-              >
+              // Opacity dims the marks only; the direct labels get their own,
+              // so street names stay readable on the light card.
+              <g key={street.name}>
                 <path
                   d={path}
                   fill="none"
+                  style={{ opacity, transition: "opacity 200ms ease" }}
                   stroke={color}
                   strokeWidth={isHighlighted ? 2.5 : 1.5}
                   strokeLinecap="round"
@@ -402,16 +402,16 @@ export default function StreetFrequencyLineChart({
                     const ly = yScale(lastPoint.rank);
                     return (
                       <text
-                        x={compact ? Math.min(lx + 8, width - 8) : lx + 10}
+                        x={compact ? lx + 9 : lx + 10}
                         y={ly + 3.5}
-                        textAnchor={
-                          compact && lx > width - 90 ? "end" : "start"
-                        }
+                        textAnchor="start"
                         className={cn(
                           "text-[11px] font-medium transition-all duration-200 pointer-events-none",
                           isHighlighted
                             ? "fill-foreground opacity-100"
-                            : "fill-muted-foreground opacity-60",
+                            : isHoveredActive
+                              ? "fill-muted-foreground opacity-40"
+                              : "fill-muted-foreground opacity-90",
                         )}
                       >
                         {compact
@@ -438,7 +438,10 @@ export default function StreetFrequencyLineChart({
                         fill={color}
                         stroke="hsl(var(--card))"
                         strokeWidth={2}
-                        style={{ transition: "r 180ms ease" }}
+                        style={{
+                          opacity,
+                          transition: "r 180ms ease, opacity 200ms ease",
+                        }}
                       />
                       {/* Interactive capture circles for hover tooltips */}
                       <circle

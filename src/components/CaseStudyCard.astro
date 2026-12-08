@@ -1,0 +1,177 @@
+---
+import { Image } from "astro:assets";
+
+import {
+  getArticleHref,
+  getKeyFigure,
+  getLanguageLabel,
+  isExternalArticle,
+  type ArticleEntry,
+} from "../lib/content";
+import type { Lang } from "../i18n/ui";
+
+interface Props {
+  entry: ArticleEntry;
+  /** Position in the featured row, shown as "No. 01". */
+  index: number;
+  /** Interface language for the labels around the story. */
+  lang?: Lang;
+}
+
+const { entry, index, lang = "en" } = Astro.props;
+const { title, language, pubDate, heroImage } = entry.data;
+const keyFigure = getKeyFigure(entry, lang);
+const href = getArticleHref(entry);
+const external = isExternalArticle(entry);
+const number = String(index + 1).padStart(2, "0");
+---
+
+<article class="case">
+  {
+    heroImage && (
+      <div class="case__media">
+        <Image
+          class="case__image"
+          src={heroImage}
+          alt=""
+          widths={[480, 720, 960]}
+          sizes="(min-width: 900px) 420px, calc(100vw - 40px)"
+          loading="lazy"
+        />
+      </div>
+    )
+  }
+
+  <p class="case__meta t-meta">
+    <span>No. {number}</span>
+    <span>{getLanguageLabel(language, lang)} · {pubDate.getFullYear()}</span>
+  </p>
+
+  {
+    keyFigure && (
+      <p class="case__figure">
+        <span class="case__value">{keyFigure.value}</span>
+        <span class="case__label">{keyFigure.label}</span>
+      </p>
+    )
+  }
+
+  <h3 class="case__title" lang={language}>
+    <a
+      href={href}
+      data-track-event={external ? "open_report" : "open_case_study"}
+      data-track-label={title}
+      >{title}&nbsp;<span class="case__arrow" aria-hidden="true"
+        >{external ? "↗" : "→"}</span
+      ></a
+    >
+  </h3>
+</article>
+
+<style>
+  .case {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .case__media {
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border-radius: 20px;
+    background: hsl(var(--muted));
+  }
+
+  .case__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1200ms var(--ease);
+  }
+
+  .case:hover .case__image {
+    transform: scale(1.04);
+  }
+
+  .case__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid hsl(var(--border));
+    color: hsl(var(--muted-foreground));
+  }
+
+  .case__figure {
+    display: grid;
+    gap: 6px;
+    margin-top: 18px;
+  }
+
+  .case__value {
+    font-size: clamp(2.5rem, 4.4vw, 3.5rem);
+    font-weight: 600;
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+    color: hsl(var(--accent));
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .case__label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .case__title {
+    margin-top: 16px;
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+
+  .case__arrow {
+    display: inline-block;
+    color: hsl(var(--muted-foreground));
+    transition:
+      transform 300ms var(--ease),
+      color 300ms ease;
+  }
+
+  .case:hover .case__arrow {
+    transform: translateX(3px);
+    color: hsl(var(--accent));
+  }
+
+  .case__title a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .case__title a:focus-visible {
+    outline: none;
+  }
+
+  .case__title a:focus-visible::after {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 6px;
+    border-radius: 20px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .case__image,
+    .case__arrow {
+      transition: none;
+    }
+
+    .case:hover .case__image {
+      transform: none;
+    }
+  }
+</style>

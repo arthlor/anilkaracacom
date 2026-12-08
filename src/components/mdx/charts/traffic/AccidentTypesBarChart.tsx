@@ -119,7 +119,7 @@ export default function AccidentTypesBarChart({
             </select>
 
             <div
-              className="viz-toggle-group hidden sm:inline-flex"
+              className="viz-toggle-group max-sm:!hidden"
               role="group"
               aria-label="Year selector"
             >
@@ -189,7 +189,7 @@ export default function AccidentTypesBarChart({
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 8 }}
                 transition={{ type: "spring", stiffness: 180, damping: 22 }}
-                className={`group grid min-h-0 grid-cols-[22px_minmax(72px,0.8fr)_minmax(70px,1.25fr)_auto] items-center gap-2 border-b border-border/55 px-1.5 last:border-b-0 sm:grid-cols-[28px_minmax(120px,0.9fr)_minmax(120px,1.5fr)_auto] sm:gap-3 ${
+                className={`group grid min-h-0 grid-cols-[22px_minmax(96px,1.15fr)_minmax(56px,1fr)_auto] items-center gap-2 border-b border-border/55 px-1.5 last:border-b-0 sm:grid-cols-[28px_minmax(120px,0.9fr)_minmax(120px,1.5fr)_auto] sm:gap-3 ${
                   pureCanvas ? "py-0.5" : "min-h-11 py-2"
                 }`}
                 role="listitem"

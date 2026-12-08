@@ -3,6 +3,8 @@ import { render, type CollectionEntry } from "astro:content";
 import { Image } from "astro:assets";
 
 import MainLayout from "./MainLayout.astro";
+// Chart styles load only on article pages.
+import "../styles/viz.css";
 import ArticleCard from "../components/ArticleCard.astro";
 import JsonLd from "../components/JsonLd.astro";
 import { mdxComponents } from "../components/mdx/mdxComponents";
@@ -14,6 +16,7 @@ import {
 } from "../lib/seo";
 import { pillarConfig, siteConfig } from "../lib/site";
 import { setStorySteps } from "../lib/storyStepContext";
+import { path, t } from "../i18n/ui";
 
 interface Props {
   entry: CollectionEntry<"articles">;
@@ -26,11 +29,11 @@ const { entry, related } = Astro.props;
 const { Content } = await render(entry);
 const { title, description, heroImage, language, pubDate, methodology } =
   entry.data;
-const isTurkish = language === "tr";
 const seo = getArticleSeo(entry);
 const ogImage = await getArticleOgImage(entry);
 
-const methodLabel = isTurkish ? "Yöntem" : "Method";
+const copy = t(language).article;
+const methodLabel = copy.method;
 
 setStorySteps(entry.data.storySteps ?? []);
 ---
@@ -50,7 +53,7 @@ setStorySteps(entry.data.storySteps ?? []);
   <JsonLd schema={{ "@graph": buildArticleSchema(entry, ogImage) }} />
 
   <article class="article">
-    <header class="article__head container-text">
+    <header class="article__head container-text space-hero space-hero--tight theme-dark">
       <h1 class="article__title">{title}</h1>
       <p class="article__dek">{description}</p>
       <p class="t-meta article__meta">
@@ -58,7 +61,7 @@ setStorySteps(entry.data.storySteps ?? []);
           {formatEntryDate(pubDate, language, "long")}
         </time>
         <span aria-hidden="true">·</span>
-        <span>{getLanguageLabel(language)}</span>
+        <span>{getLanguageLabel(language, language)}</span>
       </p>
     </header>
 
@@ -99,19 +102,22 @@ setStorySteps(entry.data.storySteps ?? []);
 
   {
     related.length > 0 && (
-      <section class="related" aria-labelledby="related-title" lang="en">
+      <section class="related" aria-labelledby="related-title">
         <div class="container">
-          <div class="section-head">
-            <h2 id="related-title" class="t-headline">
-              More articles
-            </h2>
-            <a class="more" href="/articles">
-              All articles
+          <div class="section-head section-head--kicked">
+            <div>
+              <p class="kicker">{copy.keepReading}</p>
+              <h2 id="related-title" class="t-headline">
+                {copy.before}<em>{copy.em}</em>{copy.after}
+              </h2>
+            </div>
+            <a class="more" href={path("articles", language)}>
+              {copy.allArticles}
             </a>
           </div>
           <div class="related__grid">
             {related.map((item) => (
-              <ArticleCard entry={item} />
+              <ArticleCard entry={item} lang={language} />
             ))}
           </div>
         </div>

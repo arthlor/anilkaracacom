@@ -29,12 +29,13 @@ type GeoFeature = {
   };
 };
 
+// DEM and MHP come from global.css, which lifts them in the dark theme.
 const partyColors: Record<string, string> = {
   CHP: "#E30A17",
   AKP: "#FF9900",
   YRP: "#8E212E",
-  DEM: "#8B3A8B",
-  MHP: "#002C5F",
+  DEM: "var(--party-dem)",
+  MHP: "var(--party-mhp)",
   IYI: "#38BDF8",
   İYİ: "#38BDF8",
   BBP: "#10B981",
@@ -50,6 +51,9 @@ const provinceDisplayNames: Record<string, string> = {
 
 const getProvinceLabel = (province: string) =>
   provinceDisplayNames[province] ?? province;
+
+/** The source stores shares with a Turkish decimal comma ("47,62"). */
+const formatShare = (percentage: string) => percentage.replace(",", ".");
 
 const levels: ElectionControlLevel[] = [
   "Metropolitan Municipality",
@@ -93,6 +97,15 @@ function TurkeyElectionsStoryVisual() {
     }));
   }, [features]);
 
+  // Winners in the map legend, largest number of provinces first.
+  const mapLegend = useMemo(() => {
+    const counts = new Map<string, number>();
+    features.forEach((feature) =>
+      counts.set(feature.status, (counts.get(feature.status) ?? 0) + 1),
+    );
+    return [...counts.entries()].sort((left, right) => right[1] - left[1]);
+  }, [features]);
+
   const activeProvinceId = hoveredProvince ?? selectedProvince;
   const activeProvince =
     features.find((feature) => feature.id === activeProvinceId) ?? features[0];
@@ -132,15 +145,15 @@ function TurkeyElectionsStoryVisual() {
       title: "Vote share and momentum",
       visual: (
         <div className="flex h-full min-h-0 flex-col gap-2">
-          <div className="flex min-h-11 items-center justify-between gap-2">
-            <p className="min-w-0 truncate text-sm text-foreground">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <p className="min-w-0 flex-1 basis-56 truncate text-sm text-foreground">
               Largest gain: {biggestGain?.party}{" "}
               <strong className="font-mono font-medium">
                 +{biggestGain?.deltaShare} pts
               </strong>
             </p>
             <div
-              className="flex shrink-0 rounded-full border border-border bg-background/80 p-0.5"
+              className="ml-auto flex shrink-0 rounded-full border border-border bg-background/80 p-0.5"
               role="group"
               aria-label="Result ordering"
             >
@@ -224,18 +237,18 @@ function TurkeyElectionsStoryVisual() {
       title: "Province-level control",
       visual: (
         <div className="flex h-full min-h-0 flex-col gap-2">
-          <div className="flex min-h-11 items-center justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="min-w-0 flex-1 basis-40">
               <span className="block truncate text-sm text-foreground">
                 {activeProvince
-                  ? `${getProvinceLabel(activeProvince.id)} · ${activeProvince.status} · ${activeProvince.details.percentage}%`
+                  ? `${getProvinceLabel(activeProvince.id)} · ${activeProvince.status} · ${formatShare(activeProvince.details.percentage)}%`
                   : "Province"}
               </span>
             </div>
             <select
               value={selectedProvince}
               onChange={(event) => setSelectedProvince(event.target.value)}
-              className="min-h-9 max-w-[44%] rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground"
+              className="ml-auto min-h-9 max-w-[44%] rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground"
               aria-label="Select province"
             >
               {features.map((feature) => (
@@ -255,18 +268,16 @@ function TurkeyElectionsStoryVisual() {
               aria-label="2024 local election winners by province"
             >
               {paths.map(({ feature, path }) => {
-                const isActive = feature.id === activeProvinceId;
                 const fill =
                   partyColors[feature.status] ?? partyColors.Unchanged;
-                const label = `${getProvinceLabel(feature.id)}, ${feature.status}, ${feature.details.percentage} percent, ${feature.details.change}`;
+                const label = `${getProvinceLabel(feature.id)}, ${feature.status}, ${formatShare(feature.details.percentage)} percent, ${feature.details.change}`;
 
                 return (
                   <path
                     key={feature.id}
                     d={path}
-                    fill={fill}
-                    stroke={isActive ? chartPalette.text : chartPalette.surface}
-                    strokeWidth={isActive ? 1.75 : 0.75}
+                    stroke={chartPalette.surface}
+                    strokeWidth={0.75}
                     vectorEffect="non-scaling-stroke"
                     role="button"
                     tabIndex={feature.id === selectedProvince ? 0 : -1}
@@ -282,12 +293,48 @@ function TurkeyElectionsStoryVisual() {
                         setSelectedProvince(feature.id);
                       }
                     }}
-                    style={{ cursor: "pointer" }}
+                    // The fill is a style because every browser resolves CSS
+                    // variables in a style.
+                    style={{ fill, cursor: "pointer" }}
                   />
                 );
               })}
+              {/* Drawn last so neighbouring provinces cannot cover part of
+                  the active outline. */}
+              {paths
+                .filter(({ feature }) => feature.id === activeProvinceId)
+                .map(({ feature, path }) => (
+                  <path
+                    key={`outline-${feature.id}`}
+                    d={path}
+                    fill="none"
+                    stroke={chartPalette.text}
+                    strokeWidth={1.75}
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                  />
+                ))}
             </svg>
           </div>
+
+          <ul
+            className="m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0 text-[11px] font-medium text-muted-foreground"
+            aria-label="Map legend: provinces won"
+          >
+            {mapLegend.map(([party, count]) => (
+              <li key={party} className="flex items-center gap-1">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{
+                    background: partyColors[party] ?? partyColors.Unchanged,
+                  }}
+                />
+                {party}
+                <span className="font-mono tabular-nums">{count}</span>
+              </li>
+            ))}
+          </ul>
 
           <div className="flex min-h-7 items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
             <span className="truncate">
@@ -305,8 +352,8 @@ function TurkeyElectionsStoryVisual() {
       title: "Administrative net change",
       visual: (
         <div className="flex h-full min-h-0 flex-col gap-2">
-          <div className="flex min-h-11 items-center justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="min-w-0 flex-1 basis-40">
               <span className="block truncate text-sm text-foreground">
                 Most councils: {changeLeader?.party}{" "}
                 <strong className="font-mono font-medium">
@@ -319,7 +366,7 @@ function TurkeyElectionsStoryVisual() {
               onChange={(event) =>
                 setActiveLevel(event.target.value as ElectionControlLevel)
               }
-              className="min-h-9 max-w-[48%] rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground"
+              className="ml-auto min-h-9 max-w-[48%] rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground"
               aria-label="Administrative level"
             >
               {levels.map((level) => (

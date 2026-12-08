@@ -2,16 +2,24 @@
 import { Image } from "astro:assets";
 
 import ProjectIcon from "./ProjectIcon.astro";
-import { getProjectMeta, type ProjectEntry } from "../lib/content";
+import {
+  getProjectMeta,
+  getProjectText,
+  type ProjectEntry,
+} from "../lib/content";
+import type { Lang } from "../i18n/ui";
 
 interface Props {
   entry: ProjectEntry;
+  lang?: Lang;
+  /** Load the cover art first when the card sits near the top of the page. */
+  priority?: boolean;
 }
 
-const { entry } = Astro.props;
-const { title, description, url, heroImage, cover, screens = [], tint } =
-  entry.data;
-const meta = getProjectMeta(entry);
+const { entry, lang = "en", priority = false } = Astro.props;
+const { title, url, heroImage, cover, screens = [], tint } = entry.data;
+const { description, eyebrow, postcards } = getProjectText(entry, lang);
+const meta = getProjectMeta(entry, lang);
 // Key art fills a wide card; store screenshots make a feature card.
 const variant = cover ? "cover" : screens.length > 0 ? "feature" : "compact";
 const feature = variant === "feature";
@@ -34,8 +42,28 @@ const feature = variant === "feature";
         alt=""
         widths={[640, 1120, 1680, 2240]}
         sizes="(min-width: 1180px) 1120px, calc(100vw - 40px)"
-        loading="eager"
+        loading={priority ? "eager" : "lazy"}
+        fetchpriority={priority ? "high" : "auto"}
       />
+    )
+  }
+
+  {
+    cover && postcards.length > 0 && (
+      <ul class="product__postcards" role="list" aria-hidden="true">
+        {postcards.map((card) => (
+          <li class="postcard">
+            <Image
+              src={card.src}
+              alt=""
+              widths={[200, 400]}
+              sizes="200px"
+              loading="lazy"
+            />
+            <span>{card.label}</span>
+          </li>
+        ))}
+      </ul>
     )
   }
 
@@ -44,12 +72,15 @@ const feature = variant === "feature";
       (variant !== "cover" || heroImage) && (
         <ProjectIcon
           entry={entry}
-          size={variant === "compact" ? 64 : 80}
+          size={variant === "compact" ? 56 : 64}
           class="product__icon"
         />
       )
     }
     <div class="product__text">
+      {variant === "cover" && eyebrow && (
+        <p class="product__eyebrow">{eyebrow}</p>
+      )}
       <h3 class="product__name">{title}</h3>
       <p class="product__desc">{description}</p>
       <p class="product__meta">
@@ -88,22 +119,52 @@ const feature = variant === "feature";
     isolation: isolate;
   }
 
-  /* A wash of the app's own colour, kept quiet in both themes. */
+  /* A poster in the app's own colour: a soft wash with a glow rising from
+     the bottom, where the screenshots fan out like a hand of cards. */
   .product--feature {
-    padding: 32px 32px 0;
-    background: color-mix(in oklab, var(--tint) 22%, hsl(var(--background)));
+    min-height: 430px;
+    padding: 22px 22px 0;
+    background:
+      radial-gradient(120% 70% at 50% 105%, color-mix(in oklab, var(--tint) 60%, transparent), transparent 70%),
+      color-mix(in oklab, var(--tint) 16%, hsl(var(--background)));
   }
 
   :global(html.dark) .product--feature {
-    background: color-mix(in oklab, var(--tint) 15%, hsl(var(--card)));
+    background:
+      radial-gradient(120% 70% at 50% 105%, color-mix(in oklab, var(--tint) 34%, transparent), transparent 70%),
+      color-mix(in oklab, var(--tint) 10%, hsl(var(--card)));
   }
 
-  /* Key art edge to edge, with the copy over a soft shade at the bottom. */
+  .product--feature .product__info {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .product--feature .product__name {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+
+  .product--feature .product__desc {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    font-size: 0.9375rem;
+  }
+
+  .product--feature .product__meta {
+    margin-top: 12px;
+  }
+
+  /* Key art edge to edge. The copy sits on a dusk shade on the left;
+     postcards from the game lean on the right. */
   .product--cover {
-    justify-content: flex-end;
-    min-height: clamp(400px, 44vw, 540px);
-    padding: 40px;
-    background: #39462f;
+    justify-content: center;
+    min-height: clamp(320px, 31vw, 380px);
+    padding: clamp(28px, 4vw, 48px);
+    background: #2c3a2a;
     color: #fff;
   }
 
@@ -114,7 +175,7 @@ const feature = variant === "feature";
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 55%;
+    object-position: 50% 40%;
     transition: transform 1400ms var(--ease);
   }
 
@@ -123,12 +184,15 @@ const feature = variant === "feature";
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(
-      to top,
-      rgb(14 18 10 / 0.78),
-      rgb(14 18 10 / 0.32) 40%,
-      transparent 68%
-    );
+    background:
+      linear-gradient(
+        100deg,
+        rgb(20 24 14 / 0.86) 0%,
+        rgb(28 30 16 / 0.62) 30%,
+        rgb(40 34 18 / 0.12) 58%,
+        transparent 75%
+      ),
+      linear-gradient(to top, rgb(14 18 10 / 0.35), transparent 40%);
   }
 
   .product--cover:hover .product__cover {
@@ -136,18 +200,30 @@ const feature = variant === "feature";
   }
 
   .product--cover .product__text {
-    max-width: 34rem;
+    max-width: 26rem;
+  }
+
+  .product__eyebrow {
+    margin-bottom: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #f3d79a;
   }
 
   .product--cover .product__name {
-    font-size: clamp(2rem, 3.6vw, 2.75rem);
-    letter-spacing: -0.035em;
-    text-shadow: 0 1px 12px rgb(0 0 0 / 0.25);
+    font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-shadow: 0 2px 18px rgb(0 0 0 / 0.3);
   }
 
   .product--cover .product__desc {
-    font-size: 1.0625rem;
-    color: rgb(255 255 255 / 0.84);
+    margin-top: 12px;
+    font-size: 1rem;
+    color: rgb(255 255 255 / 0.86);
   }
 
   .product--cover .t-meta {
@@ -161,8 +237,75 @@ const feature = variant === "feature";
   }
 
   .product--cover:hover .product__cta {
-    background: #fff;
-    color: #141414;
+    background: #f3d79a;
+    color: #1d1a10;
+  }
+
+  /* Three scenes from the game, pinned like postcards. */
+  .product__postcards {
+    position: absolute;
+    right: clamp(24px, 3.5vw, 44px);
+    bottom: clamp(24px, 3vw, 36px);
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .postcard {
+    width: clamp(132px, 13vw, 168px);
+    padding: 6px 6px 8px;
+    border-radius: 6px;
+    background: #fbf7ec;
+    color: #3d3524;
+    box-shadow: 0 18px 32px -14px rgb(0 0 0 / 0.55);
+    transform: rotate(var(--tilt)) translateY(var(--lift, 0));
+    transition: transform 600ms var(--ease);
+  }
+
+  .postcard + .postcard {
+    margin-left: -18px;
+  }
+
+  .postcard:nth-child(1) { --tilt: -6deg; --lift: 6px; }
+  .postcard:nth-child(2) { --tilt: 2deg; --lift: -10px; z-index: 1; }
+  .postcard:nth-child(3) { --tilt: 7deg; --lift: 4px; }
+
+  .product--cover:hover .postcard:nth-child(1) { --tilt: -9deg; --lift: -4px; }
+  .product--cover:hover .postcard:nth-child(2) { --tilt: 0deg; --lift: -22px; }
+  .product--cover:hover .postcard:nth-child(3) { --tilt: 10deg; --lift: -6px; }
+
+  .postcard img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 720 / 518;
+    object-fit: cover;
+    border-radius: 3px;
+  }
+
+  .postcard span {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+
+  @media (max-width: 899px) {
+    .product__postcards {
+      display: none;
+    }
+
+    .product--cover::after {
+      background: linear-gradient(
+        to top,
+        rgb(14 18 10 / 0.85),
+        rgb(14 18 10 / 0.4) 50%,
+        transparent 80%
+      );
+    }
+
+    .product--cover {
+      justify-content: flex-end;
+    }
   }
 
   .product--compact {
@@ -201,8 +344,9 @@ const feature = variant === "feature";
   }
 
   .product--compact .product__name {
-    font-size: 1.1875rem;
-    letter-spacing: -0.02em;
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
   }
 
   .product__desc {
@@ -241,49 +385,67 @@ const feature = variant === "feature";
     color: hsl(var(--background));
   }
 
-  /* Store screenshots rise out of the card's bottom edge. */
+  /* Store screenshots fan out of the card's bottom edge. */
   .product__screens {
-    display: flex;
-    justify-content: center;
-    gap: 14px;
-    height: 300px;
+    position: relative;
+    flex: none;
+    height: 190px;
     margin-top: auto;
-    padding-top: 40px;
+    margin-inline: -22px;
   }
 
   .product__screens img {
-    flex: none;
-    align-self: flex-start;
-    width: min(31%, 168px);
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    width: min(42%, 128px);
     height: auto;
-    border-radius: 18px;
+    border-radius: 14px;
     background: hsl(var(--foreground) / 0.05);
     box-shadow:
-      0 0 0 1px hsl(0 0% 0% / 0.04),
-      0 22px 40px -22px hsl(0 0% 0% / 0.45);
-    transform: translateY(var(--rise, 28px));
-    transition: transform 600ms var(--ease);
+      0 0 0 1px hsl(0 0% 0% / 0.05),
+      0 24px 40px -18px hsl(0 0% 0% / 0.5);
+    transform-origin: 50% 120%;
+    transform: translateX(calc(-50% + var(--dx, 0%))) translateY(var(--dy, 0px))
+      rotate(var(--r, 0deg));
+    transition: transform 700ms var(--ease);
+  }
+
+  .product__screens img:nth-child(1) {
+    --dx: -62%;
+    --dy: 22px;
+    --r: -12deg;
   }
 
   .product__screens img:nth-child(2) {
-    --rise: 0px;
+    z-index: 1;
   }
 
-  .product:hover .product__screens img {
-    transform: translateY(calc(var(--rise, 28px) - 12px));
+  .product__screens img:nth-child(3) {
+    --dx: 62%;
+    --dy: 22px;
+    --r: 12deg;
+  }
+
+  .product:hover .product__screens img:nth-child(1) {
+    --dx: -74%;
+    --dy: 8px;
+    --r: -16deg;
   }
 
   .product:hover .product__screens img:nth-child(2) {
-    transition-delay: 40ms;
+    --dy: -12px;
   }
 
   .product:hover .product__screens img:nth-child(3) {
-    transition-delay: 80ms;
+    --dx: 74%;
+    --dy: 8px;
+    --r: 16deg;
   }
 
   @media (max-width: 599px) {
     .product--cover {
-      min-height: 420px;
+      min-height: 360px;
       padding: 24px 22px;
       border-radius: 24px;
     }
@@ -293,7 +455,8 @@ const feature = variant === "feature";
     }
 
     .product--feature {
-      padding: 24px 22px 0;
+      min-height: 400px;
+      padding: 22px 22px 0;
       border-radius: 24px;
     }
 
@@ -320,28 +483,8 @@ const feature = variant === "feature";
       font-size: 1.3125rem;
     }
 
-    .product__screens {
-      gap: 12px;
-      height: 250px;
-      padding-top: 28px;
-    }
-
-    /* Two larger screens read better than three tiny ones. */
     .product__screens img {
-      width: 42%;
-      border-radius: 16px;
-    }
-
-    .product__screens img:nth-child(1) {
-      --rise: 0px;
-    }
-
-    .product__screens img:nth-child(2) {
-      --rise: 28px;
-    }
-
-    .product__screens img:nth-child(3) {
-      display: none;
+      width: 38%;
     }
   }
 </style>
